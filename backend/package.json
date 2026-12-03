@@ -2,9 +2,12 @@
   "name": "mavs-task-backend",
   "version": "1.0.0",
   "description": "mavs-task-backend",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
-    "dev": "nodemon src/index.js",
+    "dev": "nodemon",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
     "lint:fix": "node_modules/.bin/eslint --fix --ext \".js\" ."
   },
   "author": "mavericks",
@@ -30,7 +33,14 @@
     "sequelize": "^6.31.0"
   },
   "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.19.4",
     "nodemon": "^2.0.22",
-    "rimraf": "^3.0.2"
+    "rimraf": "^3.0.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

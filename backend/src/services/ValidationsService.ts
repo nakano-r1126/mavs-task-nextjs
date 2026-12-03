@@ -1,5 +1,5 @@
 // 空文字判定
-export function isEmpty(value) {
+export function isEmpty(value: unknown): boolean {
   if (value === null) {
     return true;
   } else if (typeof value !== 'number' && value === '') {
@@ -16,6 +16,6 @@ export function isEmpty(value) {
 }
 
 // 配列判定
-export function isTypeArray(value) {
+export function isTypeArray(value: unknown): value is unknown[] {
   return Array.isArray(value);
 }
