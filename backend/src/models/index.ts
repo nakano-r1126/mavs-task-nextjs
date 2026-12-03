@@ -8,19 +8,9 @@ const sequelize = new Sequelize(config.database, config.username, config.passwor
   dialect: 'postgres',
 });
 
-const models = {
+const db = {
   Users: createUsers(sequelize),
   Articles: createArticles(sequelize),
-};
-
-export type Models = typeof models;
-
-Object.values(models).forEach((model) => {
-  model.associate(models);
-});
-
-const db = {
-  ...models,
   sequelize,
   Sequelize,
 };

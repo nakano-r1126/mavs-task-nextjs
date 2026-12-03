@@ -5,7 +5,7 @@ const router = express.Router();
 /**
  * ユーザー新規登録
  */
-router.get('/createUser', async (req, res, next) => {
+router.get('/createUser', async (req, res) => {
   const body = {};
   try {
     res.status(200).json(body);

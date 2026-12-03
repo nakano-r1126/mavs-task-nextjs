@@ -51,7 +51,7 @@ backend は TypeScript（ESM）。import のパスは `.ts` ではなく **`.js`
 
 ## 5. 確認
 
-- `cd backend && npm run typecheck` で型エラーがないことを確認する
+- `cd backend && npm run lint && npm run typecheck` が通ることを確認する（CI でも同じチェックが走る）
 - `docker compose up` で動かし、ブラウザで一通り操作して確認する
 - API だけを確かめるときは curl を使う：
   ```bash

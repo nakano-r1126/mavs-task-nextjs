@@ -12,7 +12,7 @@ const authenticate = function authenticate(req: Request, res: Response, next: Ne
     const decoded = authService.checkToken(token);
     req.jwtPayload = decoded;
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({
       message: 'Not authenticated',
     });
