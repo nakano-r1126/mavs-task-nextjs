@@ -85,6 +85,24 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 他のユーザーのメモを読み書き・削除できないよう、サービスでは必ず `author_id` で絞り込む
 - 機能ごとにブランチを切り、コミットを細かく分ける（レビューしやすくするため）
 
+## ブランチと PR の流れ
+
+作業の過程を GitHub で見えるようにするため、main に直接コミットしない。
+
+1. main からブランチを切る（例：`feature/memo-list`、`chore/typescript`、`docs/xxx`）
+2. ブランチで修正してコミットする
+3. ブランチを GitHub に push する（`git push -u origin <ブランチ名>`）
+4. GitHub で PR を作る（ブランチ → main）
+5. GitHub の画面で PR をマージする
+6. ローカルの main を `git pull` で最新にする
+
+- **PR の送り先（base repository）は必ず `nakano-r1126/mavs-task-nextjs`**。フォーク元の `mavericks-inc/mavs-task-nextjs` には絶対に PR を作らない（GitHub はフォーク元を初期値にするので、Create pull request を押す前に毎回確認する）
+- PR は `https://github.com/nakano-r1126/mavs-task-nextjs/compare/main...<ブランチ名>` から作ると、最初から自分のリポジトリ宛てになる
+- 「〇 commits ahead of mavericks-inc…」のリンクや「Contribute」ボタンはフォーク元宛ての PR の入口なので使わない
+- PR の本文やコミットメッセージに、フォーク元の人やチームへの `@` メンション、フォーク元の Issue・PR 番号を書かない（相手に通知が届くため）
+- PR の本文は `.github/pull_request_template.md` の「何をしたか／なぜそうしたか／確認したこと」を埋める
+- コミットと push は、ユーザーの指示があるときだけ行う
+
 ## 進捗
 
 作業を区切るたびに更新する（別のPCで続きから始めるため）。
