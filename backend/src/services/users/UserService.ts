@@ -1,7 +1,6 @@
 // import nanoid from 'nanoid';
-import type { WhereOptions } from 'sequelize';
-import db from '../../models/index.js';
-import type { Users } from '../../models/users.js';
+import prisma from '../../db/prisma.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import AuthService from '../auth/AuthService.js';
 
 const authService = new AuthService();
@@ -22,7 +21,7 @@ class UserService {
    */
   async getUser(user_id: number): Promise<UserData | null> {
     // ユーザーIDをキーにユーザー情報を取得する
-    const row = await db.Users.findOne({ where: { id: user_id } });
+    const row = await prisma.user.findUnique({ where: { id: user_id } });
     if (!row) return null;
     // 取得したデータを返却形式に整形して格納し返却する
     const resData: UserData = {
@@ -38,7 +37,7 @@ class UserService {
    * @return ユーザー情報リスト
    */
   async searchUser(id?: number | '', name?: string, email?: string, password?: string): Promise<UserData[]> {
-    const where: WhereOptions<Users> = {};
+    const where: Prisma.UserWhereInput = {};
     // IDが指定されている場合はIDを条件へ追加する
     if (id) {
       where.id = id;
@@ -58,7 +57,7 @@ class UserService {
     }
 
     // 検索実行
-    const rows = await db.Users.findAll({ where });
+    const rows = await prisma.user.findMany({ where });
 
     // 取得したデータを返却形式に整形して格納し返却する
     const resDataList: UserData[] = [];

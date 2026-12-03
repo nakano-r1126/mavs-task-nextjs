@@ -33,7 +33,15 @@ services:
     environment:
       # Windows ではファイル変更の通知がコンテナに届かないため、ポーリングで検知する（frontend と同じ）
       - CHOKIDAR_USEPOLLING=true
-    command: npm run dev
+      # Prisma の接続先（ローカル開発用。postgres サービスと同じ値）
+      - DATABASE_URL=postgresql://root:root@postgres:5432/mavs-task-db
+      # Prisma の「新しいバージョンがあります」表示を消す（latest タグが 8 系の RC を指していて紛らわしいため）
+      - PRISMA_HIDE_UPDATE_MESSAGE=1
+    # 起動のたびに、Prisma クライアントの生成 → マイグレーションの適用 → テストユーザーの投入をしてから API を起動する
+    command: sh -c "npm run db:setup && npm run dev"
+    depends_on:
+      postgres:
+        condition: service_healthy
   postgres:
     image: postgres:12
     container_name: postgres
@@ -46,8 +54,12 @@ services:
       TZ: 'Asia/Tokyo'
     ports:
       - 5432:5432
-    volumes:
-      - ./postgres/initdb:/docker-entrypoint-initdb.d
+    # テーブルは Prisma のマイグレーションで作るので、起動を待てるようにだけしておく
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U root -d mavs-task-db']
+      interval: 2s
+      timeout: 5s
+      retries: 15
 
   pgadmin4:
     image: dpage/pgadmin4:5.3

@@ -1,0 +1,42 @@
+// DB のテーブル定義。マイグレーション（SQL）と TypeScript の型は、すべてこのファイルから作られる
+// モデル名・項目名はコードの慣習（User、authorId）、DB の名前は今までどおり（users、author_id）にそろえる
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ユーザー
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(255)
+  email     String    @unique @db.VarChar(255)
+  password  String    @db.VarChar(255)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  articles  Article[]
+
+  @@map("users")
+}
+
+// メモ
+model Article {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(255)
+  content   String
+  authorId  Int      @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  // ユーザーを消すと、そのユーザーのメモも消える
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // 「自分のメモを更新日の新しい順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
+  @@index([authorId, updatedAt(sort: Desc)])
+  @@map("articles")
+}

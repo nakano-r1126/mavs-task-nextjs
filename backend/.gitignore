@@ -37,3 +37,6 @@ yarn-error.log*
 next-env.d.ts
 # TypeScript build output
 /dist
+
+# Prisma が schema.prisma から生成するクライアント（npm install・npm run db:generate で作られる）
+/src/generated
