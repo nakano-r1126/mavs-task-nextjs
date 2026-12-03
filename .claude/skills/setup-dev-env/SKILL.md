@@ -16,8 +16,32 @@ mise --version          # なければ Node 24.2.0 が入っていれば OK
 docker compose --help   # 資料の「—-help」は記号が違うので注意
 ```
 
-- mise がなく Node のバージョンも違う場合は、mise の導入をユーザーに提案する（インストールはユーザーの了承を得てから）
+- mise がなく Node のバージョンも違う場合は、下の「mise の導入」をユーザーに提案する（インストールはユーザーの了承を得てから）
 - Docker Desktop が起動していないと `docker compose` が失敗する。起動はユーザーに頼む
+
+### mise の導入（mise がない場合）
+
+公式インストーラーを使う（https://mise.jdx.dev/getting-started.html ）。ビルド済みのバイナリを `~/.local/bin/mise` に置くだけなので数秒で終わる。
+
+```bash
+# Mac / Linux
+curl -fsSL https://mise.run | sh
+~/.local/bin/mise --version          # 入ったか確認（PATH が通る前なのでフルパスで呼ぶ）
+
+# シェルで有効化（zsh の場合。ページのタブは最初 bash なので注意）
+echo 'eval "$(~/.local/bin/mise activate zsh)"' >> "${ZDOTDIR:-$HOME}/.zshrc"
+source ~/.zshrc                      # またはターミナルを開き直す
+```
+
+```powershell
+# Windows（PowerShell）
+irm https://mise.run/powershell | iex
+```
+
+- **Homebrew は使わない**：macOS 14 など古い OS では bottle（ビルド済み）がなく、rust・cmake などからソースビルドになり非常に遅い。当日の PC には brew がない可能性もある
+- **有効化を先にやる**：Mac は標準で `~/.local/bin` が PATH に入っていないので、有効化前に `mise install` と打つと `command not found: mise` になる。公式ページは有効化を最後（任意）に置いているが、このリポジトリでは `mise install` の前にやる
+- **`mise use` は使わない**：リポジトリに `mise.toml`（Node 24.2.0）があるので、リポジトリ直下で `mise install` するだけでよい。`mise trust` を求められたら許可してよい（中身は Node のバージョン指定だけ）
+- 確認：リポジトリ直下で `node -v` が `v24.2.0` になる。フォルダの外では元のバージョンに戻る
 
 ## 2. リポジトリの状態を確認する
 
@@ -50,11 +74,13 @@ docker compose up --build
 起動したら次を確認する。
 - http://localhost:3000 にトップページ（TOP）が出る
 - http://localhost:3000/signin で `sample@test.com` / `password` でログインでき、右上にメールアドレスが出る
-- http://localhost:3001 で API が応答する（ログに `API Server Start`）
+- http://localhost:3001 で API が応答する（ログに `API Server Start`。`/` にはルートがないので `Cannot GET /`（404）が返るのが正常）
 
 ## よくあるトラブル
 
 - **ポートが使われている**（3000 / 3001 / 5432 / 80）：使っているプロセスを調べてユーザーに伝える。勝手に止めない
+  - 5432：別プロジェクトの postgres コンテナが多い（`docker ps` で確認）
+  - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
 - **テーブルがない・テストユーザーでログインできない**：`init.sql` は DB ボリュームが空のときだけ実行される。`docker compose down -v` で作り直す（DB のデータが消えるので、先にユーザーに確認する）
 - **フロントの変更が反映されない**：`CHOKIDAR_USEPOLLING=true` が設定済み。それでもだめなら `docker compose restart mavs-task`
 
