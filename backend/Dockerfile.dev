@@ -1,4 +1,4 @@
-FROM public.ecr.aws/docker/library/node:16-alpine as setup
+FROM public.ecr.aws/docker/library/node:24.2.0-alpine as setup
 WORKDIR /usr/src/backend
 COPY --chown=node:node . .
 COPY --chown=node:node package.json package-lock.json ./

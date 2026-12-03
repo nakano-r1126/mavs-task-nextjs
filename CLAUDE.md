@@ -64,7 +64,8 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - テストユーザー：`sample@test.com` / `password`
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（`init.sql` は DB が空のときだけ実行される）
 - frontend と backend はボリュームマウントされていて、変更はホットリロードされる
-- 注意：コンテナ内の Node は backend が 16、frontend が 18（`Dockerfile.dev`）。mise の 24.2.0 はホスト側の Node
+- コンテナ内の Node も 24.2.0（`Dockerfile.dev`）。ホスト側は mise で同じ 24.2.0 にそろえる
+- Node のバージョンを変えたときは、`node_modules` のボリューム（`mavs-task-nextjs_mavs-task-front-molules` / `-api-molules`）を消してから `docker compose up --build` する（古い `node_modules` が残るため）
 
 ## ベースコードの既知の問題（直したら一覧から消す）
 
