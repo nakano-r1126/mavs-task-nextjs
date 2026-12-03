@@ -63,7 +63,9 @@ cd ../backend && npm install
 cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を先に起動）
 ```
 
-- backend の型チェック：`cd backend && npm run typecheck`（ビルドは `npm run build`）
+- backend のチェック：`cd backend` で `npm run lint`（ESLint）、`npm run typecheck`、`npm run build`
+- frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
+- CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - テストユーザー：`sample@test.com` / `password`
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（`init.sql` は DB が空のときだけ実行される）
 - frontend と backend はボリュームマウントされていて、変更はホットリロードされる（Windows でも動くよう、どちらも `CHOKIDAR_USEPOLLING=true` でポーリング）
@@ -85,6 +87,9 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + CSS Modules）
+- 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
+- `as` で型を言い張らない（入力は zod で検証して型を付ける）
+- backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
 - 新しい API は「モデル → サービス → ルーター → フロント」の順に足す（手順は `/add-api-feature` スキル）
 - 他のユーザーのメモを読み書き・削除できないよう、サービスでは必ず `author_id` で絞り込む
 - 機能ごとにブランチを切り、コミットを細かく分ける（レビューしやすくするため）
@@ -112,4 +117,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 作業を区切るたびに更新する（別のPCで続きから始めるため）。
 
 - 2026-12-02：フォークして clone。ベースコードを読み、この CLAUDE.md とスキルを作成。機能の実装はまだ
-- 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Windows PC にも開発環境を構築（WSL 2・Docker Desktop・mise）。backend を TypeScript 化（`chore/backend-typescript` の PR）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。次は CI → Prisma
+- 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Windows PC にも開発環境を構築（WSL 2・Docker Desktop・mise）。backend を TypeScript 化（`chore/backend-typescript` の PR）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。CI（GitHub Actions：Lint・型チェック・ビルド）を追加（`chore/ci`、未コミット）。次は Prisma
