@@ -1,6 +1,6 @@
 ---
 name: add-api-feature
-description: このリポジトリに API と画面を追加する手順（モデル → サービス → ルーター → フロント）。メモの一覧・作成・編集・削除、ユーザー登録など、新しいエンドポイントや画面を作るときに使う。
+description: このリポジトリに API と画面を追加する手順（スキーマ → サービス → ルーター → フロント）。メモの一覧・作成・編集・削除、ユーザー登録など、新しいエンドポイントや画面を作るときに使う。
 ---
 
 # API と画面の追加手順
@@ -8,24 +8,26 @@ description: このリポジトリに API と画面を追加する手順（モ�
 このリポジトリの層構造（CLAUDE.md の「構成」）に合わせて、下から順に作る。
 各層を作り終えるたびに、何をなぜそう書いたかをユーザーに説明する（発表で本人が説明するため）。
 
-> **今後この手順は変わる**：計画では ORM を Sequelize → **Prisma**、入力チェックを **zod**（OpenAPI も zod から生成）に移す予定。以下の「モデル」と「入力チェック」は移行前の書き方。
-> 移行前にメモ API などを作り始める場合は、Sequelize と zod のどちらで書くか、先にユーザーに確認する（移行後に書き直しになるため）。移行の PR では、このスキルも書き換える。
+> **今後この手順は変わる**：入力チェックを **zod**（OpenAPI も zod から生成）に移す予定。以下の「入力チェック」は移行前の書き方。
+> 移行前にメモ API などを作り始める場合は、今の書き方と zod のどちらで書くか、先にユーザーに確認する（移行後に書き直しになるため）。移行の PR では、このスキルも書き換える。
 > 生の SQL は書かない（Prisma の書き方で対処する。どうしても必要なときは理由を PR に書く）。
 
-## 1. モデル（`backend/src/models/`）
+## 1. スキーマ（`backend/prisma/schema.prisma`）
 
-backend は TypeScript（ESM）。import のパスは `.ts` ではなく **`.js` で書く**（`'../../models/index.js'`。NodeNext の決まり）。
+backend は TypeScript（ESM）。import のパスは `.ts` ではなく **`.js` で書く**（`'../../db/prisma.js'`。NodeNext の決まり）。
 
-- 既存のテーブルなら、型が `postgres/initdb/init.sql` と合っているか確認する
-- モデルは `users.ts` と同じ形（`class Xxx extends Model<InferAttributes<Xxx>, ...>` に `declare` で列を書き、`createModel(sequelize)` で `init`）
-- テーブルを足すときは `init.sql` も更新し、`models/index.ts` の `models` に追加する
-- 関連は `associate` に書く（例：`Articles.belongsTo(models.Users, { foreignKey: 'author_id' })`）
+- テーブルの定義は `schema.prisma` だけに書く（DB のテーブルと TypeScript の型は、ここから作られる）
+- モデル名はコードの慣習（`User`、`authorId`）、DB の名前は snake_case（`users`、`author_id`）。`@@map("テーブル名")`・`@map("列名")` で対応させる
+- 関連は `@relation` で書く（例：`author User @relation(fields: [authorId], references: [id], onDelete: Cascade)`）
+- よく絞り込む・並べ替える列には `@@index` を付ける（PostgreSQL は外部キーにインデックスを自動で作らない）
+- スキーマを変えたら、`cd backend && npm run db:migrate -- --name <変更内容>` でマイグレーション（`prisma/migrations/`）を作る。ホストから実行するので `backend/.env` の `DATABASE_URL`（localhost）が使われる。マイグレーションのファイルもコミットする
+- テストデータが要るなら `prisma/seed.ts` に upsert で足す（何度実行しても同じ状態になるように）
 
 ## 2. サービス（`backend/src/services/<機能>/<機能>Service.ts`）
 
 - クラスで書き、`export default` する（既存の `UserService` と同じ形）。引数と返り値に型を付ける
-- DB は `import db from '../../models/index.js'` 経由で使う
-- **ログインユーザーのデータだけを扱う**：JWT には email しかないので、`UserService.searchUser('', '', email)` などでユーザー ID を取得し、`where: { author_id }` で必ず絞り込む
+- DB は `import prisma from '../../db/prisma.js'` 経由で使う（`prisma.article.findMany(...)` のように、モデル名の先頭を小文字にして呼ぶ）。型は `import type { Prisma } from '../../generated/prisma/client.js'` から取る
+- **ログインユーザーのデータだけを扱う**：JWT には email しかないので、`UserService.searchUser('', '', email)` などでユーザー ID を取得し、`where: { authorId }` で必ず絞り込む
 - 対象が見つからないとき、**他人のデータのときも** `error.exceptions.ts` の `NotFoundException` を投げて 404 にする（403 にすると「その ID が存在する」ことが分かってしまうため）
 - 注意：ベースには、これらの例外を 404 / 400 などに変換する**共通のエラー処理ミドルウェアがまだない**（今は投げると 500 になる）。最初の API を作るときに、`index.ts` の最後に `app.use((err, req, res, next) => ...)` で例外の種類からステータスを決める処理を足し、`HttpException` にステータスを持たせる
 - 返り値は必要な項目だけを取り出して、型（`UserData` のようなもの）に整形する

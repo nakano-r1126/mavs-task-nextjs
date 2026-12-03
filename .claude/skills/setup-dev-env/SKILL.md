@@ -38,7 +38,7 @@ source ~/.zshrc                      # またはターミナルを開き直す
 irm https://mise.run/powershell | iex
 ```
 
-- **Homebrew は使わない**：macOS 14 など古い OS では bottle（ビルド済み）がなく、rust・cmake などからソースビルドになり非常に遅い。当日の PC には brew がない可能性もある
+- **Homebrew は使わない**：OS のバージョンによっては bottle（ビルド済み）がなく、rust・cmake などからソースビルドになり非常に遅い。当日の PC には brew がない可能性もある
 - **有効化を先にやる**：Mac は標準で `~/.local/bin` が PATH に入っていないので、有効化前に `mise install` と打つと `command not found: mise` になる。公式ページは有効化を最後（任意）に置いているが、このリポジトリでは `mise install` の前にやる
 - **`mise use` は使わない**：リポジトリに `mise.toml`（Node 24.2.0）があるので、リポジトリ直下で `mise install` するだけでよい。`mise trust` を求められたら許可してよい（中身は Node のバージョン指定だけ）
 - 確認：リポジトリ直下で `node -v` が `v24.2.0` になる。フォルダの外では元のバージョンに戻る
@@ -60,7 +60,8 @@ git branch -a
 mise install                         # mise がある場合
 cd frontend && npm install
 [ -f .env ] || cp .env.example .env  # 既存の .env は上書きしない
-cd ../backend && npm install
+cd ../backend && npm install         # Prisma クライアント（src/generated/prisma）も生成される
+[ -f .env ] || cp .env.example .env  # ホストから Prisma のコマンドを打つときの接続先
 cd ..
 ```
 
@@ -85,7 +86,7 @@ docker compose up --build
 - **ポートが使われている**（3000 / 3001 / 5432 / 80）：使っているプロセスを調べてユーザーに伝える。勝手に止めない
   - 5432：別プロジェクトの postgres コンテナが多い（`docker ps` で確認）
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
-- **テーブルがない・テストユーザーでログインできない**：`init.sql` は DB ボリュームが空のときだけ実行される。`docker compose down -v` で作り直す（DB のデータが消えるので、先にユーザーに確認する）
+- **テーブルがない・テストユーザーでログインできない**：テーブルとテストユーザーは、backend の起動時に Prisma（`npm run db:setup`：マイグレーションの適用と seed）が作る。`docker logs mavs-task-api` でエラーを確認する。DB を作り直すときは `docker compose down -v` のあと `docker compose up --build`（DB のデータが消えるので、先にユーザーに確認する）
 - **フロントの変更が反映されない**：`CHOKIDAR_USEPOLLING=true` が設定済み。それでもだめなら `docker compose restart mavs-task`
 - **backend のパッケージを足したのにコンテナで見つからない**：`node_modules` は名前付きボリュームに残る。`docker compose rm -sf mavs-task-api`、`docker volume rm mavs-task-nextjs_mavs-task-api-molules`、`docker compose up -d --build mavs-task-api` の順で作り直す（DB には影響しない）
 
