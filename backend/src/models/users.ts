@@ -6,7 +6,6 @@ import {
   type InferCreationAttributes,
   type Sequelize,
 } from 'sequelize';
-import type { Models } from './index.js';
 
 class Users extends Model<InferAttributes<Users>, InferCreationAttributes<Users>> {
   declare id: CreationOptional<number>;
@@ -15,15 +14,6 @@ class Users extends Model<InferAttributes<Users>, InferCreationAttributes<Users>
   declare password: string;
   declare created_at: CreationOptional<Date>;
   declare updated_at: CreationOptional<Date>;
-
-  /**
-   * Helper method for defining associations.
-   * This method is not a part of Sequelize lifecycle.
-   * The `models/index` file will call this method automatically.
-   */
-  static associate(models: Models) {
-    // define association here
-  }
 }
 
 const createModel = (sequelize: Sequelize) => {

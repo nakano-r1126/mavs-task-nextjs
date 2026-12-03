@@ -15,7 +15,7 @@ type SigninRequest = {
 /**
  * サインイン
  */
-router.post('/signin', async (req, res, next) => {
+router.post('/signin', async (req, res) => {
   try {
     // リクエストパラメーター
     const { email, password } = req.body as SigninRequest;

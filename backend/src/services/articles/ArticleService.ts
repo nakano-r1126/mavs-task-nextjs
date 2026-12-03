@@ -1,21 +1,5 @@
 // クラス
-class ArticleService {
-  /**
-   * 記事一覧取得
-   * @param user_id
-   * @return ランダム値
-   */
-  getArticleList(user_id: number) {
-    return [{}];
-  }
-  /**
-   * 記事情報取得
-   * @param user_id
-   * @return ランダム値
-   */
-  getArticle(user_id: number, article_id: number) {
-    return {};
-  }
-}
+// メモの一覧・取得・作成・更新・削除は、メモ API の実装で追加する
+class ArticleService {}
 
 export default ArticleService;
