@@ -1,9 +1,11 @@
-import axios from 'axios';
 import jwt from 'jsonwebtoken';
-import jwkToPem from 'jwk-to-pem';
-import { promisify } from 'util';
 import config from '../../config/jwt-config.js';
 import crypto from 'crypto';
+
+// JWT に入れる情報
+export type TokenPayload = {
+  email: string;
+};
 
 // AuthServiceクラス
 class AuthService {
@@ -11,7 +13,7 @@ class AuthService {
    * パスワードをSHA-256でハッシュ化する
    * @param params
    */
-  hashSha256(string) {
+  hashSha256(string: string): string {
     const hash = crypto.createHash('sha256');
     hash.update(string);
     return hash.digest('hex');
@@ -21,8 +23,8 @@ class AuthService {
    * jwtトークン発行
    * @param params
    */
-  createToken(email) {
-    const payload = {
+  createToken(email: string): string {
+    const payload: TokenPayload = {
       email: email,
     };
     const token = jwt.sign(payload, config.jwt.secret, config.jwt.options);
@@ -33,9 +35,12 @@ class AuthService {
    * jwtトークンチェック
    * @param params
    */
-  checkToken(token) {
+  checkToken(token: string): TokenPayload {
     const decoded = jwt.verify(token, config.jwt.secret);
-    return decoded;
+    if (typeof decoded === 'string' || typeof decoded.email !== 'string') {
+      throw new Error('Invalid token payload');
+    }
+    return { email: decoded.email };
   }
 }
 

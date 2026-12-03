@@ -6,13 +6,19 @@ const router = express.Router();
 const userService = new UserService();
 const authService = new AuthService();
 
+// サインインのリクエスト
+type SigninRequest = {
+  email?: string;
+  password?: string;
+};
+
 /**
  * サインイン
  */
 router.post('/signin', async (req, res, next) => {
   try {
     // リクエストパラメーター
-    const { email, password } = req.body;
+    const { email, password } = req.body as SigninRequest;
 
     if (!email) return res.status(200).json({});
 
@@ -25,7 +31,7 @@ router.post('/signin', async (req, res, next) => {
     console.log(email);
 
     // トークンを発行する
-    const resCreateToken = await authService.createToken(email);
+    const resCreateToken = authService.createToken(email);
 
     // 返却用データを生成
     const body = {

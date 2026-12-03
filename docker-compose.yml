@@ -30,6 +30,9 @@ services:
     volumes:
       - ./backend:/usr/src/backend
       - mavs-task-api-molules:/usr/src/backend/node_modules
+    environment:
+      # Windows ではファイル変更の通知がコンテナに届かないため、ポーリングで検知する（frontend と同じ）
+      - CHOKIDAR_USEPOLLING=true
     command: npm run dev
   postgres:
     image: postgres:12

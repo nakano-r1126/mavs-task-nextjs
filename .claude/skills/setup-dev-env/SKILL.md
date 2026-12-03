@@ -64,6 +64,10 @@ cd ../backend && npm install
 cd ..
 ```
 
+- `frontend/.env` がないと `docker compose up` が `env file ... not found` で止まる
+- README の `cd ../` は「frontend から1つ上に戻る」意味。リポジトリ直下で打つと親フォルダまで出てしまうので、案内するときは絶対パスか `cd ..\backend` のように書く
+- ブランチを切り替えて `package.json` が変わったら、ホスト側でも `npm install` し直す（型チェック用のパッケージが消えていることがある）
+
 ## 4. 起動する
 
 ```bash
@@ -83,6 +87,18 @@ docker compose up --build
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
 - **テーブルがない・テストユーザーでログインできない**：`init.sql` は DB ボリュームが空のときだけ実行される。`docker compose down -v` で作り直す（DB のデータが消えるので、先にユーザーに確認する）
 - **フロントの変更が反映されない**：`CHOKIDAR_USEPOLLING=true` が設定済み。それでもだめなら `docker compose restart mavs-task`
+- **backend のパッケージを足したのにコンテナで見つからない**：`node_modules` は名前付きボリュームに残る。`docker compose rm -sf mavs-task-api`、`docker volume rm mavs-task-nextjs_mavs-task-api-molules`、`docker compose up -d --build mavs-task-api` の順で作り直す（DB には影響しない）
+
+## Windows の注意
+
+- WSL 2 が必要。`wsl --install` のあと再起動。`wsl --status` に「仮想化が有効になっていない」と出続けるときは、「Windows の機能の有効化または無効化」で「仮想マシン プラットフォーム」をオンにして再起動する（管理者権限が要るのでユーザーに頼む）。`wsl --install` は Ubuntu も入れるが、Docker Desktop には不要
+- Docker Desktop は Per-user / WSL 2 でインストールする。サインインは Skip でよい
+- Docker を入れる前から開いているターミナル（Claude アプリのターミナルを含む）は PATH が古く、`docker` が見つからない。アプリを開き直すか、次で PATH を読み直す：
+  ```powershell
+  $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+  ```
+- Windows のフォルダをコンテナに共有すると、ファイル変更の通知が届かない。frontend と backend は `CHOKIDAR_USEPOLLING=true` でポーリングにして対処済み
+- このアプリ内のターミナルは管理者権限ではない。`dism` など管理者が要るコマンドは、ユーザーに「管理者として実行」した PowerShell で実行してもらう
 
 ## 最後に
 

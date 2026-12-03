@@ -15,7 +15,7 @@
 - [ ] その他、アプリに必要と思う機能（フレームワーク移行や AI を使った開発環境なども自由）
 
 ### 提出物
-- 各画面の仕様書（形式は自由）→ `docs/` に置く
+- 各画面の仕様書（形式は自由）→ `docs/screens/` に置く
 - GitHub リポジトリ（このフォーク。**公開リポジトリ**）
 - その他、開発に必要だと思うもの（README、API 一覧、ER 図など）
 
@@ -27,7 +27,8 @@
 
 ```
 frontend/   Next.js 14 (App Router, TypeScript, react-hook-form)  → http://localhost:3000
-backend/    Express 4 + Sequelize 6 (ESM, "type": "module")       → http://localhost:3001
+backend/    Express 4 + Sequelize 6 (TypeScript, ESM)             → http://localhost:3001
+            開発時は nodemon + tsx で src/index.ts を直接実行。npm run build で dist/ に出力
 postgres/   initdb/init.sql（初回起動時にテーブル作成とテストデータ投入）
 pgadmin4    http://localhost（root@test.com / root）
 ```
@@ -35,11 +36,12 @@ pgadmin4    http://localhost（root@test.com / root）
 ### バックエンドの層（この順で処理が流れる）
 | 層 | 場所 | 役割 |
 |---|---|---|
-| ルーター | `backend/src/routes/<機能>/<機能>.router.js` | 入口。HTTP ステータス、レスポンス、エラー処理。サービスを呼ぶ |
-| サービス | `backend/src/services/<機能>/<機能>Service.js` | ビジネスロジック。DB の CRUD |
-| モデル | `backend/src/models/<テーブル>.js` | Sequelize のテーブル定義。`models/index.js` で `db.Users` / `db.Articles` として登録 |
+| ルーター | `backend/src/routes/<機能>/<機能>.router.ts` | 入口。HTTP ステータス、レスポンス、エラー処理。サービスを呼ぶ |
+| サービス | `backend/src/services/<機能>/<機能>Service.ts` | ビジネスロジック。DB の CRUD |
+| モデル | `backend/src/models/<テーブル>.ts` | Sequelize のテーブル定義。`models/index.ts` で `db.Users` / `db.Articles` として登録 |
 
-ルーターは `backend/src/routes/index.js` でまとめて登録する（`/auth`、`/users`、`/articles`）。
+ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`）。
+import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイルが読まれる）。`req.jwtPayload` の型は `src/types/express.d.ts`。
 
 ### DB（`postgres/initdb/init.sql`）
 - `users`：id, name, email (UNIQUE), password（ソルトなし SHA-256）, created_at, updated_at
@@ -49,8 +51,8 @@ pgadmin4    http://localhost（root@test.com / root）
 ### 認証の流れ
 1. `POST /auth/signin` に `{ email, password }` を送る → `{ email, token }` が返る（失敗時は `{}` が status 200 で返る）
 2. フロントは `LoginContext`（`frontend/src/app/contexts/login.tsx`）にトークンを保存する
-3. 認証が必要な API は、`Authorization` ヘッダーに**トークンをそのまま**入れる（`Bearer ` は付けない）。`middleware/authenticate.js` が検証し、`req.jwtPayload` に `{ email }` を入れる
-4. JWT の中身は **email だけ**（ユーザー ID は入っていない）。有効期限は 10 分（`config/jwt-config.js`）
+3. 認証が必要な API は、`Authorization` ヘッダーに**トークンをそのまま**入れる（`Bearer ` は付けない）。`middleware/authenticate.ts` が検証し、`req.jwtPayload` に `{ email }` を入れる（トークンがない・不正なら 401）
+4. JWT の中身は **email だけ**（ユーザー ID は入っていない）。有効期限は 10 分（`config/jwt-config.ts`）
 
 ## 開発コマンド
 
@@ -61,17 +63,19 @@ cd ../backend && npm install
 cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を先に起動）
 ```
 
+- backend の型チェック：`cd backend && npm run typecheck`（ビルドは `npm run build`）
 - テストユーザー：`sample@test.com` / `password`
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（`init.sql` は DB が空のときだけ実行される）
-- frontend と backend はボリュームマウントされていて、変更はホットリロードされる
+- frontend と backend はボリュームマウントされていて、変更はホットリロードされる（Windows でも動くよう、どちらも `CHOKIDAR_USEPOLLING=true` でポーリング）
+- backend にパッケージを足したら、API の `node_modules` ボリュームを作り直す（手順は `/setup-dev-env` の「よくあるトラブル」）
+- Windows 固有の注意（WSL 2、PATH、管理者権限）は `/setup-dev-env` の「Windows の注意」
 - コンテナ内の Node も 24.2.0（`Dockerfile.dev`）。ホスト側は mise で同じ 24.2.0 にそろえる
 - Node のバージョンを変えたときは、`node_modules` のボリューム（`mavs-task-nextjs_mavs-task-front-molules` / `-api-molules`）を消してから `docker compose up --build` する（古い `node_modules` が残るため）
 
 ## ベースコードの既知の問題（直したら一覧から消す）
 
-- `routes/articles/articles.router.js`：`ArticleService`（クラス）をインスタンス化せずに import している。`/createArticle` が GET になっていて、中身も空
-- `routes/users/users.router.js`：`let res = {}` で引数の `res` を上書きしていて動かない。catch 内の `body` も未定義
-- `models/articles.js`：`content` が STRING（DB は TEXT）、`author_id` が STRING（DB は INT）
+- `routes/articles/articles.router.ts`：`/createArticle` が GET になっていて、中身も空（メモ API の実装で REST の形に作り直す）
+- `routes/users/users.router.ts`：ユーザー登録が GET の空の枠（パスワードが URL に乗るので POST /users にする）
 - ログイン状態が React の Context にしかないため、ページを再読み込みするとログアウトする
 - パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
 - サインイン失敗時も status 200 で `{}` を返す（401 にすると分かりやすい）
@@ -80,7 +84,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 ## 守ること
 
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
-- 既存のコードスタイルに合わせる（バックエンドは JS + ESM でコメントは日本語、フロントはタブインデントの TSX + CSS Modules）
+- 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + CSS Modules）
 - 新しい API は「モデル → サービス → ルーター → フロント」の順に足す（手順は `/add-api-feature` スキル）
 - 他のユーザーのメモを読み書き・削除できないよう、サービスでは必ず `author_id` で絞り込む
 - 機能ごとにブランチを切り、コミットを細かく分ける（レビューしやすくするため）
@@ -108,3 +112,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 作業を区切るたびに更新する（別のPCで続きから始めるため）。
 
 - 2026-12-02：フォークして clone。ベースコードを読み、この CLAUDE.md とスキルを作成。機能の実装はまだ
+- 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Windows PC にも開発環境を構築（WSL 2・Docker Desktop・mise）。backend を TypeScript 化（`chore/backend-typescript` の PR）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。次は CI → Prisma

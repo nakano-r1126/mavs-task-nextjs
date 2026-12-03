@@ -5,7 +5,7 @@ class ArticleService {
    * @param user_id
    * @return ランダム値
    */
-  getArticleList(user_id) {
+  getArticleList(user_id: number) {
     return [{}];
   }
   /**
@@ -13,7 +13,7 @@ class ArticleService {
    * @param user_id
    * @return ランダム値
    */
-  getArticle(user_id, article_id) {
+  getArticle(user_id: number, article_id: number) {
     return {};
   }
 }
