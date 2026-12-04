@@ -1,0 +1,166 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "メモ帳アプリ API",
+    "version": "1.0.0",
+    "description": "ログイン機能付きメモ帳アプリのバックエンド API。このドキュメントは zod のスキーマから自動生成している"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3001",
+      "description": "ローカル開発"
+    }
+  ],
+  "tags": [
+    {
+      "name": "auth",
+      "description": "サインイン（トークンの発行）"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "`POST /auth/signin` で受け取ったトークンを、そのまま入れる（`Bearer ` は付けない）"
+      }
+    },
+    "schemas": {
+      "SigninResponse": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "sample@test.com"
+          },
+          "token": {
+            "type": "string",
+            "description": "認証が必要な API の Authorization ヘッダーに入れるトークン（有効期限 10 分）"
+          }
+        },
+        "required": [
+          "email",
+          "token"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "入力内容が正しくありません"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "example": "body.email"
+                },
+                "message": {
+                  "type": "string",
+                  "example": "メールアドレスの形式が正しくありません"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ]
+            },
+            "description": "入力チェックで見つかった問題（400 のときだけ）"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "SigninBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "sample@test.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/auth/signin": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "サインインしてトークンを受け取る",
+        "description": "メールアドレスとパスワードが正しければ、認証が必要な API で使うトークン（有効期限 10 分）を返す",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SigninBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "サインイン成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SigninResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

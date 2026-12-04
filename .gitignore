@@ -1,0 +1,5 @@
+# macOS が作るファイル
+.DS_Store
+
+# npm run docs:api で作る HTML の API ドキュメント（元の docs/api/openapi.json はコミットする）
+docs/api/index.html
