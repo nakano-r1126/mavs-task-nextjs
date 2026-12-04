@@ -68,9 +68,12 @@ services:
       - 80:80
     volumes:
       - ./pgadmin:/var/lib/pgadmin/storage
+      # 接続先の DB。起動したときに登録されるので、手で Create Server しなくてよい
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
     environment:
       PGADMIN_DEFAULT_EMAIL: root@test.com
       PGADMIN_DEFAULT_PASSWORD: root
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
     restart: always
     depends_on:
       - postgres

@@ -82,7 +82,11 @@ http://localhost
 
 ### データベース登録
 
-Create Server から下記内容を設定する
+接続先の DB（`postgres`）は、起動したときに自動で登録されます（設定は `pgadmin/servers.json`）。
+左の一覧の `Servers → postgres` を開くとパスワードを聞かれるので、`root` を入力します（「Save Password」に入れておくと次から聞かれません）。
+
+登録される内容は次のとおりです。手で登録し直すときも、この値を使います。
+
 | タブ | 設定項目 | 設定値 |
 | ---------- | -------------------- | -------- |
 | General | Name | postgres |
