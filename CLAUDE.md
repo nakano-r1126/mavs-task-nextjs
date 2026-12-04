@@ -73,14 +73,15 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 1. `POST /auth/signin` に `{ email, password }` を送る → `{ email, token }` が返る。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）
 2. フロントは `LoginContext`（`frontend/src/app/contexts/login.tsx`）にトークンを保存する
 3. 認証が必要な API は、`Authorization` ヘッダーに**トークンをそのまま**入れる（`Bearer ` は付けない）。`middleware/authenticate.ts` が検証し、`req.jwtPayload` に `{ email }` を入れる（トークンがない・不正なら 401）
-4. JWT の中身は **email だけ**（ユーザー ID は入っていない）。有効期限は 10 分（`config/jwt-config.ts`）
+4. JWT の中身は **email だけ**（ユーザー ID は入っていない）。有効期限は 10 分、アルゴリズムは HS256（`config/jwt-config.ts`）
+5. 署名の鍵（`JWT_SECRET`）は `backend/.env` に置く（コミットしない）。`npm run env:setup` が、なければランダムな 64 文字を作って書き込む（Docker の起動時にも自動で実行される）。32 文字未満・未設定なら backend は起動しない
 
 ## 開発コマンド
 
 ```bash
 mise install                      # Node 24.2.0（mise.toml）
 cd frontend && npm install && cp .env.example .env
-cd ../backend && npm install && cp .env.example .env
+cd ../backend && npm install && npm run env:setup  # .env を作り、JWT_SECRET を自動で入れる
 cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を先に起動）
 ```
 
@@ -106,7 +107,6 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - ログイン状態が React の Context にしかないため、ページを再読み込みするとログアウトする
 - パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
 - サインインで、パスワードのハッシュを条件に DB を検索している（`UserService.searchUser`）。bcrypt では毎回ハッシュが変わるので、email で 1 人を探してからパスワードを照合する形にする（bcrypt 化と一緒に直す）
-- JWT の secret がコードに直書き
 
 ## 守ること
 
@@ -145,4 +145,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - 2026-12-02：フォークして clone。ベースコードを読み、この CLAUDE.md とスキルを作成。機能の実装はまだ
 - 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Mac と Windows のどちらでも動く手順を整備（Windows は WSL 2・Docker Desktop・mise）。backend を TypeScript 化（PR #2、マージ済み）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。CI（GitHub Actions：Lint・型チェック・ビルド）を追加（PR #3、マージ済み）
-- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（`feat/api-foundation`）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。次は JWT の secret を環境変数へ、そのあとメモの CRUD
+- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（PR #5、マージ済み）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。テレメトリー（Redocly・Scarf）を止める方針に。pgAdmin に接続先を自動で登録（PR #6、マージ済み）。JWT の secret を環境変数へ（`feat/jwt-secret-env`、`npm run env:setup` で自動生成）。次はメモの CRUD
