@@ -14,17 +14,23 @@ const toArticleData = (row: Article): ArticleData => ({
 });
 
 /**
- * メモのサービス。どのメソッドも、ログイン中のユーザー（トークンの email）のメモだけを扱う
- * JWT にはユーザー ID がないので、「作者の email がトークンの email と一致する」で絞り込む
+ * メモのサービス。どのメソッドも、ログイン中のユーザー（トークンのユーザー ID）のメモだけを扱う
  */
 class ArticleService {
   /**
-   * 「ログイン中のユーザーのメモ」という条件を作る
+   * ログイン中のユーザーの ID を取り出す
    * authenticate を通ったルートなら必ずトークンの中身があるが、型の上ではないこともあるので確かめる
    */
-  private ownedBy(payload: TokenPayload | undefined): Prisma.ArticleWhereInput {
+  private userIdOf(payload: TokenPayload | undefined): number {
     if (!payload) throw new UnauthorizedException();
-    return { author: { email: payload.email } };
+    return payload.userId;
+  }
+
+  /**
+   * 「ログイン中のユーザーのメモ」という条件を作る（一覧用のインデックス (author_id, updated_at) がそのまま使える）
+   */
+  private ownedBy(payload: TokenPayload | undefined): Prisma.ArticleWhereInput {
+    return { authorId: this.userIdOf(payload) };
   }
 
   /**
@@ -58,9 +64,8 @@ class ArticleService {
    * 作成。作者はトークンのユーザーにする（クライアントには決めさせない）
    */
   async create(payload: TokenPayload | undefined, input: ArticleInput): Promise<ArticleData> {
-    if (!payload) throw new UnauthorizedException();
     const row = await prisma.article.create({
-      data: { title: input.title, content: input.content, author: { connect: { email: payload.email } } },
+      data: { title: input.title, content: input.content, authorId: this.userIdOf(payload) },
     });
     return toArticleData(row);
   }
