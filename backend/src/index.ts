@@ -2,7 +2,10 @@ import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import router from './routes/index.js';
+import { buildOpenApiDocument } from './openapi/document.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 void (async () => {
   const app = express();
@@ -17,10 +20,16 @@ void (async () => {
   // ルーティング設定
   app.use('/', router);
 
-  // Routeに一致しないRequest
-  // app.use((req, res, next) => {
-  //   res.json({ status: 404 });
-  // });
+  // API ドキュメント（zod のスキーマから自動生成）
+  const openApiDocument = buildOpenApiDocument();
+  app.get('/openapi.json', (req, res) => {
+    res.json(openApiDocument);
+  });
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
+
+  // どのルートにも一致しないリクエストは 404、例外は共通のエラー処理へ（この 2 つは最後に置く）
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   // サーバ起動
   app.listen(3001, '0.0.0.0', () => {
