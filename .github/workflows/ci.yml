@@ -33,6 +33,12 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      # OpenAPI（docs/api/openapi.json）がコードの最新の状態と一致しているか確認する（ずれていたら npm run openapi し忘れ）
+      - run: npm run openapi
+        env:
+          # 生成では DB に接続しないが、Prisma クライアントの読み込みに値が必要なため、ダミーを入れる
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      - run: git diff --exit-code -- ../docs/api/openapi.json
 
   frontend:
     name: frontend（Lint・ビルド）
@@ -50,6 +56,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # フロントの API の型（src/app/types/api.d.ts）が OpenAPI の最新の状態と一致しているか確認する
+      - run: npm run api:types
+      - run: git diff --exit-code -- src/app/types/api.d.ts
       # next build は型チェックも行う（next-env.d.ts がビルド時に作られるため、tsc 単体はビルド後でないと通らない）
       - run: npm run build
         env:
