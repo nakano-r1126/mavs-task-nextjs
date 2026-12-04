@@ -65,6 +65,8 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（ソルトなし SHA-256）, created_at, updated_at
 - `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, updated_at DESC)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
+  - API：一覧 `GET /articles`（更新日時の新しい順）、1 件 `GET /articles/:id`、作成 `POST /articles`（201）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
+  - `ArticleService` は「作者の email がトークンの email と一致する」で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
 - マイグレーションは `backend/prisma/migrations/`、テストユーザーは `backend/prisma/seed.ts`
 - Prisma クライアントは `backend/src/generated/prisma`（git には入れない。`npm install` と起動時に生成される）
@@ -90,7 +92,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
 - フロントで API の型が要るときは、`src/app/types/api.d.ts` の `components["schemas"]["名前"]` を使う（手で型を書かない）
-- テストユーザー：`sample@test.com` / `password`
+- テストユーザー：`sample@test.com` / `password`。他人のメモを触れないことの確認用に `other@test.com` / `password`（メモが 1 件ある）
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（起動時にマイグレーションと seed が流れる）
 - スキーマを変えたとき：`cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
 - Prisma は 7.10.1 に固定（npm の `latest` タグが 8 系の RC 版を指しているので、`@latest` で入れない）
@@ -102,7 +104,6 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 ## ベースコードの既知の問題（直したら一覧から消す）
 
-- `routes/articles/articles.router.ts`：`/createArticle` が GET になっていて、中身も空（メモ API の実装で REST の形に作り直す）
 - `routes/users/users.router.ts`：ユーザー登録が GET の空の枠（パスワードが URL に乗るので POST /users にする）
 - ログイン状態が React の Context にしかないため、ページを再読み込みするとログアウトする
 - パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
@@ -145,4 +146,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - 2026-12-02：フォークして clone。ベースコードを読み、この CLAUDE.md とスキルを作成。機能の実装はまだ
 - 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Mac と Windows のどちらでも動く手順を整備（Windows は WSL 2・Docker Desktop・mise）。backend を TypeScript 化（PR #2、マージ済み）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。CI（GitHub Actions：Lint・型チェック・ビルド）を追加（PR #3、マージ済み）
-- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（PR #5、マージ済み）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。テレメトリー（Redocly・Scarf）を止める方針に。pgAdmin に接続先を自動で登録（PR #6、マージ済み）。JWT の secret を環境変数へ（`feat/jwt-secret-env`、`npm run env:setup` で自動生成）。次はメモの CRUD
+- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（PR #5、マージ済み）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。テレメトリー（Redocly・Scarf）を止める方針に。pgAdmin に接続先を自動で登録（PR #6、マージ済み）。JWT の secret を環境変数へ（PR #7、マージ済み。`npm run env:setup` で自動生成、`jsonwebtoken` 9 系へ）。使っていないパッケージを削除（PR #8、マージ済み）。メモの API（一覧・取得・作成・更新・削除）を追加（`feat/memo-api`）。次はメモの画面（フロント）
