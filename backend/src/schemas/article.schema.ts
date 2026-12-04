@@ -39,7 +39,12 @@ export const UpdateArticleBody = Article.pick({ title: true, content: true }).op
 export const ArticleResponse = Article.openapi('ArticleResponse');
 
 // GET /articles の出力（更新日時の新しい順）
-export const ListArticlesResponse = z.array(ArticleResponse).openapi('ListArticlesResponse');
+// 一覧は配列をオブジェクトで包んで返す（あとで件数やページ分けの情報を足しても、items を読む側が壊れないように）
+export const ListArticlesResponse = z
+  .object({
+    items: z.array(ArticleResponse),
+  })
+  .openapi('ListArticlesResponse');
 
 // サービスで使う型（スキーマから作る。手で書かない）
 export type ArticleInput = z.output<typeof CreateArticleBody>;

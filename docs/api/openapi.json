@@ -102,10 +102,18 @@
         ]
       },
       "ListArticlesResponse": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/ArticleResponse"
-        }
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArticleResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
       },
       "ArticleResponse": {
         "type": "object",

@@ -65,7 +65,7 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（ソルトなし SHA-256）, created_at, updated_at
 - `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, updated_at DESC)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
-  - API：一覧 `GET /articles`（更新日時の新しい順）、1 件 `GET /articles/:id`、作成 `POST /articles`（201）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
+  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。更新日時の新しい順）、1 件 `GET /articles/:id`、作成 `POST /articles`（201）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
   - `ArticleService` は `authorId`（トークンのユーザー ID）で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
 - マイグレーションは `backend/prisma/migrations/`、テストユーザーは `backend/prisma/seed.ts`
