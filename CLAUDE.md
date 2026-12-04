@@ -117,6 +117,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
 - 新しい API は「スキーマ → サービス → ルーター → フロント」の順に足す（手順は `/add-api-feature` スキル）
 - 生の SQL は書かない。複雑な処理は Prisma の機能、サービス内での組み合わせ、Client Extensions で対処する
+- ツールやパッケージを足したら、利用状況を外部に送る機能（テレメトリー）がないか確かめ、あれば止める（止め方は `docs/decisions.md`）
 - 他のユーザーのメモを読み書き・削除できないよう、サービスでは必ず `author_id` で絞り込む
 - 機能ごとにブランチを切り、コミットを細かく分ける（レビューしやすくするため）
 

@@ -83,5 +83,7 @@ ORM を **Prisma 7** に移行する。テーブルの定義は `backend/prisma/
 
 - **生成物の更新**：API を変えたら `npm run openapi`（backend）と `npm run api:types`（frontend）を実行してコミットする。忘れても CI で気づける
 - **zod の import 先**：`.openapi()` を使うため、`'zod'` ではなく `src/openapi/zod.ts` の `z` を使う
-- **テレメトリーを止める**：Redocly CLI は使用状況を外部に送る機能があるので、`backend/redocly.yaml` で止めている
+- **利用状況を外部に送らない**：開発に必要のない情報を外部に送らないよう、ツールやパッケージの利用状況の送信（テレメトリー）は止める
+  - Redocly CLI：`backend/redocly.yaml` の `telemetry: off`
+  - `@scarf/scarf`（Swagger UI の依存として入り、`npm install` のときに利用状況を送る）：`backend/package.json` の `scarfSettings.enabled: false`
 - **サインイン失敗は 401**：メールアドレスとパスワードのどちらが違うかは教えない（存在するメールアドレスを探られないようにするため）
