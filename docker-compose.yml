@@ -37,8 +37,9 @@ services:
       - DATABASE_URL=postgresql://root:root@postgres:5432/mavs-task-db
       # Prisma の「新しいバージョンがあります」表示を消す（latest タグが 8 系の RC を指していて紛らわしいため）
       - PRISMA_HIDE_UPDATE_MESSAGE=1
-    # 起動のたびに、Prisma クライアントの生成 → マイグレーションの適用 → テストユーザーの投入をしてから API を起動する
-    command: sh -c "npm run db:setup && npm run dev"
+    # 起動のたびに、.env の用意（JWT_SECRET がなければ作る）→ Prisma クライアントの生成 → マイグレーションの適用
+    # → テストユーザーの投入をしてから API を起動する
+    command: sh -c "npm run env:setup && npm run db:setup && npm run dev"
     depends_on:
       postgres:
         condition: service_healthy
