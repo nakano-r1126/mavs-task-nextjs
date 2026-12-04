@@ -421,7 +421,9 @@ export interface components {
             /** @example password */
             password: string;
         };
-        ListArticlesResponse: components["schemas"]["ArticleResponse"][];
+        ListArticlesResponse: {
+            items: components["schemas"]["ArticleResponse"][];
+        };
         ArticleResponse: {
             /** @example 1 */
             id: number;

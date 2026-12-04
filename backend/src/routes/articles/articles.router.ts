@@ -28,7 +28,8 @@ route(
     request: {},
     response: ListArticlesResponse,
   },
-  async (input, { jwtPayload }) => articleService.list(jwtPayload)
+  // サービスは配列を返す。HTTP でどんな形で返すかはルーターが決める
+  async (input, { jwtPayload }) => ({ items: await articleService.list(jwtPayload) })
 );
 
 /**
