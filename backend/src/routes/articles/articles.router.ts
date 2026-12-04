@@ -1,20 +1,102 @@
-import express from 'express';
-import authenticate from '../../middleware/authenticate.js';
+import { createApiRouter } from '../apiRouter.js';
+import {
+  ArticleParams,
+  ArticleResponse,
+  CreateArticleBody,
+  ListArticlesResponse,
+  UpdateArticleBody,
+} from '../../schemas/article.schema.js';
+import ArticleService from '../../services/articles/ArticleService.js';
 
-const router = express.Router();
+const articleService = new ArticleService();
+
+const { router, route } = createApiRouter({
+  basePath: '/articles',
+  tag: { name: 'articles', description: 'メモ（ログイン中のユーザーのメモだけを扱う）' },
+});
 
 /**
- * メモ新規登録
+ * 一覧
  */
-router.get('/createArticle', authenticate, async (req, res) => {
-  try {
-    const body = {};
+route(
+  {
+    method: 'get',
+    path: '/',
+    summary: '自分のメモの一覧を取得する',
+    description: '更新日時の新しい順に返す',
+    auth: true,
+    request: {},
+    response: ListArticlesResponse,
+  },
+  async (input, { jwtPayload }) => articleService.list(jwtPayload)
+);
 
-    res.status(200).json(body);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({});
-  }
-});
+/**
+ * 1 件取得
+ */
+route(
+  {
+    method: 'get',
+    path: '/:id',
+    summary: '自分のメモを 1 件取得する',
+    auth: true,
+    request: { params: ArticleParams },
+    response: ArticleResponse,
+    errors: [404],
+  },
+  async ({ params }, { jwtPayload }) => articleService.get(jwtPayload, params.id)
+);
+
+/**
+ * 作成
+ */
+route(
+  {
+    method: 'post',
+    path: '/',
+    summary: 'メモを作成する',
+    auth: true,
+    request: { body: CreateArticleBody },
+    response: ArticleResponse,
+    status: 201,
+    responseDescription: '作成したメモ',
+  },
+  async ({ body }, { jwtPayload }) => articleService.create(jwtPayload, body)
+);
+
+/**
+ * 更新
+ */
+route(
+  {
+    method: 'put',
+    path: '/:id',
+    summary: '自分のメモを更新する',
+    description: 'タイトルと本文をまるごと置き換える',
+    auth: true,
+    request: { params: ArticleParams, body: UpdateArticleBody },
+    response: ArticleResponse,
+    responseDescription: '更新したメモ',
+    errors: [404],
+  },
+  async ({ params, body }, { jwtPayload }) => articleService.update(jwtPayload, params.id, body)
+);
+
+/**
+ * 削除
+ */
+route(
+  {
+    method: 'delete',
+    path: '/:id',
+    summary: '自分のメモを削除する',
+    auth: true,
+    request: { params: ArticleParams },
+    response: ArticleResponse,
+    responseDescription: '削除したメモ',
+    errors: [404],
+  },
+  async ({ params }, { jwtPayload }) => articleService.delete(jwtPayload, params.id)
+);
 
 export default router;
