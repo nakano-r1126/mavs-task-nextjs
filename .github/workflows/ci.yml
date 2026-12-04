@@ -36,8 +36,9 @@ jobs:
       # OpenAPI（docs/api/openapi.json）がコードの最新の状態と一致しているか確認する（ずれていたら npm run openapi し忘れ）
       - run: npm run openapi
         env:
-          # 生成では DB に接続しないが、Prisma クライアントの読み込みに値が必要なため、ダミーを入れる
+          # 生成では DB に接続せず、トークンも作らないが、読み込むときに値が必要なため、ダミーを入れる
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          JWT_SECRET: ci-dummy-secret-not-used-for-anything-real
       - run: git diff --exit-code -- ../docs/api/openapi.json
 
   frontend:

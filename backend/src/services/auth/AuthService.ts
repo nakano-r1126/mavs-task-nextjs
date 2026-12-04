@@ -36,7 +36,8 @@ class AuthService {
    * @param params
    */
   checkToken(token: string): TokenPayload {
-    const decoded = jwt.verify(token, config.jwt.secret);
+    // 受け付けるアルゴリズムを指定する（トークン側で別のアルゴリズムを名乗られても受け付けない）
+    const decoded = jwt.verify(token, config.jwt.secret, { algorithms: [config.jwt.algorithm] });
     if (typeof decoded === 'string' || typeof decoded.email !== 'string') {
       throw new Error('Invalid token payload');
     }
