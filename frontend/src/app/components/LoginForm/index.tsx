@@ -29,14 +29,15 @@ export default function LoginForm() {
 				}),
 			},
 		);
-		const data: LoginResponse = await response.json();
-		if (data.token) {
-			// トークンの保持
-			setLoginData(data);
-			router.push("/");
-		} else {
+		// メールアドレス・パスワードが違うと 401、入力の形式が違うと 400 が返る
+		if (!response.ok) {
 			reset();
+			return;
 		}
+		const data: LoginResponse = await response.json();
+		// トークンの保持
+		setLoginData(data);
+		router.push("/");
 	});
 	return (
 		<form onSubmit={onSubmit}>
