@@ -11,17 +11,30 @@ if (!connectionString) {
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 const authService = new AuthService();
 
+// テストユーザー。other は「他人のメモを読み書き・削除できないこと」を確かめるために使う
+const users = [
+  { name: 'sample', email: 'sample@test.com' },
+  { name: 'other', email: 'other@test.com' },
+];
+
 const main = async () => {
-  await prisma.user.upsert({
-    where: { email: 'sample@test.com' },
-    update: {},
-    create: {
-      name: 'sample',
-      email: 'sample@test.com',
-      password: authService.hashSha256('password'),
-    },
-  });
-  console.log('seed: テストユーザー sample@test.com を用意しました');
+  for (const { name, email } of users) {
+    await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: { name, email, password: authService.hashSha256('password') },
+    });
+    console.log(`seed: テストユーザー ${email} を用意しました`);
+  }
+
+  // other のメモを 1 件用意する（sample から見えない・触れないことを確かめるため）。メモが 1 件もないときだけ作る
+  const other = await prisma.user.findUniqueOrThrow({ where: { email: 'other@test.com' } });
+  if ((await prisma.article.count({ where: { authorId: other.id } })) === 0) {
+    await prisma.article.create({
+      data: { title: 'other のメモ', content: 'sample からは見えないはずのメモ', authorId: other.id },
+    });
+    console.log('seed: other@test.com のメモを 1 件用意しました');
+  }
 };
 
 try {
