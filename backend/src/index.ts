@@ -1,3 +1,6 @@
+// backend/.env を環境変数に読み込む（JWT_SECRET など）。他の import より先に読み込むため、一番上に置く
+// docker-compose.yml の environment で渡した値（DATABASE_URL）は上書きしない
+import 'dotenv/config';
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';

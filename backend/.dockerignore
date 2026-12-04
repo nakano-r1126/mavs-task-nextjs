@@ -4,3 +4,5 @@ README.md
 tests
 buildspec.yml
 .dockerignore
+# 秘密情報（JWT_SECRET など）をイメージに入れない。コンテナはマウントしたフォルダの .env を読む
+.env

@@ -61,11 +61,12 @@ mise install                         # mise がある場合
 cd frontend && npm install
 [ -f .env ] || cp .env.example .env  # 既存の .env は上書きしない
 cd ../backend && npm install         # Prisma クライアント（src/generated/prisma）も生成される
-[ -f .env ] || cp .env.example .env  # ホストから Prisma のコマンドを打つときの接続先
+npm run env:setup                    # .env を作り、JWT_SECRET（トークンの署名の鍵）を自動で入れる。既存の値は変えない
 cd ..
 ```
 
 - `frontend/.env` がないと `docker compose up` が `env file ... not found` で止まる
+- `backend/.env` の `JWT_SECRET` は PC ごとに別の値でよい（コミットしない）。Docker の起動時にも `npm run env:setup` が動くので、忘れても起動はできる。backend が「JWT_SECRET が設定されていないか、短すぎます」で止まったら `cd backend && npm run env:setup`
 - README の `cd ../` は「frontend から1つ上に戻る」意味。リポジトリ直下で打つと親フォルダまで出てしまうので、案内するときは絶対パスか `cd ..\backend` のように書く
 - ブランチを切り替えて `package.json` が変わったら、ホスト側でも `npm install` し直す（型チェック用のパッケージが消えていることがある）
 
