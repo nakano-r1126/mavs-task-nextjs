@@ -32,7 +32,8 @@ route(
     // どちらが違うかは教えない（存在するメールアドレスを探られないようにするため）
     if (!users.length) throw new UnauthorizedException('メールアドレスまたはパスワードが違います');
 
-    return { email: body.email, token: authService.createToken(body.email) };
+    // トークンには、見つかったユーザーの ID を入れる
+    return { email: body.email, token: authService.createToken(users[0].id) };
   }
 );
 

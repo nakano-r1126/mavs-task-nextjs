@@ -119,7 +119,8 @@ export const createApiRouter = (options: { basePath: string; tag: ApiTag }) => {
 
     registry.registerPath({
       method,
-      path: options.basePath + toOpenApiPath(path),
+      // path が '/' のときは basePath だけにする（'/articles/' ではなく '/articles'）
+      path: options.basePath + (path === '/' ? '' : toOpenApiPath(path)),
       tags: [options.tag.name],
       summary: definition.summary,
       description: definition.description,

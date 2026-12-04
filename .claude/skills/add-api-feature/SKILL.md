@@ -39,7 +39,7 @@ API の入出力を zod で書く。入力チェック・型・OpenAPI のドキ
 
 - クラスで書き、`export default` する（既存の `UserService` と同じ形）。引数と返り値に型を付ける
 - DB は `import prisma from '../../db/prisma.js'` 経由で使う（`prisma.article.findMany(...)` のように、モデル名の先頭を小文字にして呼ぶ）。型は `import type { Prisma } from '../../generated/prisma/client.js'` から取る
-- **ログインユーザーのデータだけを扱う**：JWT には email しかないので、`UserService.searchUser('', '', email)` などでユーザー ID を取得し、`where: { authorId }` で必ず絞り込む（1 件の取得・更新・削除も `where: { id, authorId }`）
+- **ログインユーザーのデータだけを扱う**：トークンのユーザー ID（`jwtPayload.userId`）を使い、`where: { authorId }` で必ず絞り込む（1 件の取得・更新・削除も `where: { id, authorId }`）。作成するときも `authorId` はトークンから入れ、クライアントに決めさせない（例：`ArticleService`）
 - 対象が見つからないとき、**他人のデータのときも** `error.exceptions.ts` の `NotFoundException` を投げて 404 にする（403 にすると「その ID が存在する」ことが分かってしまうため）
 - サービスは try/catch しない。投げた例外は、共通のエラー処理（`middleware/errorHandler.ts`）がステータス付きのレスポンスにする
 
@@ -70,7 +70,7 @@ export default router;
 ```
 
 - HTTP メソッドは REST に合わせる：一覧 `GET /articles`、1件 `GET /articles/:id`、作成 `POST /articles`（`status: 201`）、更新 `PUT /articles/:id`、削除 `DELETE /articles/:id`
-- `auth: true` にすると `authenticate` を通る。ユーザーはハンドラーの第 2 引数の `jwtPayload`（`{ email }`）で分かる
+- `auth: true` にすると `authenticate` を通る。ユーザーはハンドラーの第 2 引数の `jwtPayload`（`{ userId }`）で分かる
 - `errors` には、400・401・500 以外で起こりうるステータス（404・409 など）を書く。ドキュメントに載る
 - 新しいルーターは `routes/index.ts` に登録する
 

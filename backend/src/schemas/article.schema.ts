@@ -1,0 +1,46 @@
+import { z } from '../openapi/zod.js';
+
+// メモの基準のスキーマ。入力と出力は、ここから派生させる
+export const Article = z
+  .object({
+    id: z.number().int().openapi({ example: 1 }),
+    // DB の列が VARCHAR(255) なので、255 文字まで
+    title: z
+      .string('タイトルを入力してください')
+      .trim()
+      .min(1, 'タイトルを入力してください')
+      .max(255, 'タイトルは 255 文字以内で入力してください')
+      .openapi({ example: '買い物リスト' }),
+    // 本文は空でもよい
+    content: z.string('本文は文字列で入力してください').openapi({ example: '牛乳、卵、パン' }),
+    createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
+    updatedAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
+  })
+  .openapi('Article');
+
+// URL の /:id。文字列で届くので数値にする
+export const ArticleParams = z
+  .object({
+    id: z.coerce
+      .number('メモの ID は数値で指定してください')
+      .int('メモの ID は整数で指定してください')
+      .positive('メモの ID は 1 以上で指定してください')
+      .openapi({ example: 1 }),
+  })
+  .openapi('ArticleParams');
+
+// POST /articles の入力。id や作成日時はクライアントに決めさせない
+export const CreateArticleBody = Article.pick({ title: true, content: true }).openapi('CreateArticleBody');
+
+// PUT /articles/:id の入力（タイトルと本文をまるごと置き換える）
+export const UpdateArticleBody = Article.pick({ title: true, content: true }).openapi('UpdateArticleBody');
+
+// メモ 1 件の出力
+export const ArticleResponse = Article.openapi('ArticleResponse');
+
+// GET /articles の出力（更新日時の新しい順）
+export const ListArticlesResponse = z.array(ArticleResponse).openapi('ListArticlesResponse');
+
+// サービスで使う型（スキーマから作る。手で書かない）
+export type ArticleInput = z.output<typeof CreateArticleBody>;
+export type ArticleData = z.input<typeof ArticleResponse>;
