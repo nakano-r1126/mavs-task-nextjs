@@ -1,49 +1,39 @@
+import { createApiRouter } from '../apiRouter.js';
+import { SigninBody, SigninResponse } from '../../schemas/auth.schema.js';
+import { UnauthorizedException } from '../../error.exceptions.js';
 import AuthService from '../../services/auth/AuthService.js';
 import UserService from '../../services/users/UserService.js';
-import express from 'express';
 
-const router = express.Router();
 const userService = new UserService();
 const authService = new AuthService();
 
-// サインインのリクエスト
-type SigninRequest = {
-  email?: string;
-  password?: string;
-};
+const { router, route } = createApiRouter({
+  basePath: '/auth',
+  tag: { name: 'auth', description: 'サインイン（トークンの発行）' },
+});
 
 /**
  * サインイン
  */
-router.post('/signin', async (req, res) => {
-  try {
-    // リクエストパラメーター
-    const { email, password } = req.body as SigninRequest;
+route(
+  {
+    method: 'post',
+    path: '/signin',
+    summary: 'サインインしてトークンを受け取る',
+    description: 'メールアドレスとパスワードが正しければ、認証が必要な API で使うトークン（有効期限 10 分）を返す',
+    request: { body: SigninBody },
+    response: SigninResponse,
+    responseDescription: 'サインイン成功',
+    errors: [401],
+  },
+  async ({ body }) => {
+    // メールアドレスとパスワードが一致するユーザーを探す
+    const users = await userService.searchUser('', '', body.email, body.password);
+    // どちらが違うかは教えない（存在するメールアドレスを探られないようにするため）
+    if (!users.length) throw new UnauthorizedException('メールアドレスまたはパスワードが違います');
 
-    if (!email) return res.status(200).json({});
-
-    // ユーザー存在チェックを行う
-    const resSearchUser = await userService.searchUser('', '', email, password);
-
-    // パラメータ存在しない場合は再ログインを促すため、空で返却する
-    if (!resSearchUser.length) return res.status(200).json({});
-
-    console.log(email);
-
-    // トークンを発行する
-    const resCreateToken = authService.createToken(email);
-
-    // 返却用データを生成
-    const body = {
-      email: email,
-      token: resCreateToken,
-    };
-
-    res.status(200).json(body);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({});
+    return { email: body.email, token: authService.createToken(body.email) };
   }
-});
+);
 
 export default router;

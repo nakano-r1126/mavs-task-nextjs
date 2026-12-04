@@ -47,3 +47,43 @@ ORM を **Prisma 7** に移行する。テーブルの定義は `backend/prisma/
 - **バージョンを固定**：7.10.1 に固定している。npm の `latest` タグが 8 系の RC 版（お試し版）を指していて、バージョンを指定しないと RC 版が入るため
 - **DB の名前は今までどおり**：コードでは `User` / `authorId`、DB では `users` / `author_id` と、それぞれの慣習に合わせ、`@@map` / `@map` で対応させた
 - **複雑な処理**：Prisma の書き方だけでは難しい集計などが出てきても、生の SQL は書かず、Prisma の機能、サービス内での組み合わせ、Client Extensions で対処する
+
+---
+
+## API の入出力：zod で定義し、OpenAPI を自動生成
+
+### 背景
+
+ベースのルーターは、入力を `req.body` からそのまま取り出していて、形式のチェックがなかった（`express-validator` は入っているが使われていない）。レスポンスの形もルーターごとにばらばらで、サインインに失敗しても status 200 で `{}` を返していた。API の一覧や仕様書もなく、フロントの型（`LoginResponse` など）は手で書いていたので、バックエンドを変えるとずれる。
+
+### 決めたこと
+
+- API の入出力を **zod** のスキーマで定義する（`backend/src/schemas/`）
+- スキーマから **OpenAPI** の仕様（`docs/api/openapi.json`）を **zod-to-openapi** で自動生成し、**Swagger UI**（`/api-docs`）と、**Redocly** の静的な HTML で見られるようにする
+- フロントの型は、OpenAPI から **openapi-typescript** で生成する
+- ルーターは共通の `createApiRouter` / `handle()` で書き、入力チェック・型付け・レスポンスの整形・エラー処理をそこに任せる
+
+### 理由
+
+- **1 つの定義から全部作る**：zod のスキーマ 1 つから、実行時の入力チェック、TypeScript の型、API の仕様書、フロントの型が作られる。手で書くものがないので、どこかを直し忘れてずれることがない
+- **CI でずれを見つける**：生成した `openapi.json` とフロントの型をコミットし、CI で「コードから生成し直したものと一致するか」を確認する。API を変えたのにフロントの型を更新し忘れると、CI が落ちる
+- **ルーターが薄くなる**：入力チェックと例外処理を `handle()` に任せるので、ルーターには「どのサービスを呼ぶか」だけを書けばよい。`as` で型を言い張る必要も、try/catch を毎回書く必要もない
+- **返してはいけない項目を落とせる**：レスポンスをスキーマで parse するので、パスワードのような項目をうっかり返しても、スキーマになければ自動で落ちる
+- **エラーの形をそろえる**：失敗はすべて `{ message, issues? }` と適切なステータス（400・401・404・500）で返す。フロントは `response.ok` とステータスだけを見ればよい
+
+### 他の候補
+
+| 候補 | 特徴 | 選ばなかった理由 |
+|---|---|---|
+| express-validator（ベースに入っている） | Express 用の入力チェック | TypeScript の型が付かず、OpenAPI も作れない |
+| OpenAPI を手で書く（YAML） | 仕様を先に決められる | コードと仕様を別々に保つ必要があり、ずれやすい |
+| tRPC / ts-rest | フロントとバックで型を直接共有できる | REST の API として外から使える形（OpenAPI）を残したい。ベースの Express の構成から離れすぎる |
+
+### 気をつけていること
+
+- **生成物の更新**：API を変えたら `npm run openapi`（backend）と `npm run api:types`（frontend）を実行してコミットする。忘れても CI で気づける
+- **zod の import 先**：`.openapi()` を使うため、`'zod'` ではなく `src/openapi/zod.ts` の `z` を使う
+- **利用状況を外部に送らない**：開発に必要のない情報を外部に送らないよう、ツールやパッケージの利用状況の送信（テレメトリー）は止める
+  - Redocly CLI：`backend/redocly.yaml` の `telemetry: off`
+  - `@scarf/scarf`（Swagger UI の依存として入り、`npm install` のときに利用状況を送る）：`backend/package.json` の `scarfSettings.enabled: false`
+- **サインイン失敗は 401**：メールアドレスとパスワードのどちらが違うかは教えない（存在するメールアドレスを探られないようにするため）

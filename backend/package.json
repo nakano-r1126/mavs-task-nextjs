@@ -15,12 +15,18 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:setup": "prisma generate && prisma migrate deploy && prisma db seed"
+    "db:setup": "prisma generate && prisma migrate deploy && prisma db seed",
+    "openapi": "tsx src/openapi/generate.ts",
+    "docs:api": "npm run openapi && redocly build-docs ../docs/api/openapi.json -o ../docs/api/index.html"
   },
   "author": "mavericks",
   "license": "ISC",
   "type": "module",
+  "scarfSettings": {
+    "enabled": false
+  },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.1.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "aws-sdk": "^2.1210.0",
@@ -38,15 +44,19 @@
     "nanoid": "3.1.30",
     "node-cron": "^3.0.2",
     "pg": "^8.7.3",
-    "reflect-metadata": "^0.1.13"
+    "reflect-metadata": "^0.1.13",
+    "swagger-ui-express": "5.0.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@redocly/cli": "2.87.0",
     "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^4.17.25",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.4",
+    "@types/swagger-ui-express": "4.1.8",
     "dotenv": "17.4.2",
     "eslint": "^9.39.5",
     "globals": "^17.15.0",

@@ -32,16 +32,33 @@ backend/    Express 4 + Prisma 7 (TypeScript, ESM)                → http://loc
             起動時に Prisma のマイグレーションと seed（テストユーザー）を自動で流す
 postgres    PostgreSQL 12（テーブルは Prisma のマイグレーションで作る）
 pgadmin4    http://localhost（root@test.com / root）
+docs/api/   openapi.json（zod から生成した API 仕様。コミットする）
 ```
+
+- API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（git には入れない）
 
 ### バックエンドの層（この順で処理が流れる）
 | 層 | 場所 | 役割 |
 |---|---|---|
-| ルーター | `backend/src/routes/<機能>/<機能>.router.ts` | 入口。HTTP ステータス、レスポンス、エラー処理。サービスを呼ぶ |
-| サービス | `backend/src/services/<機能>/<機能>Service.ts` | ビジネスロジック。DB の CRUD |
-| スキーマ | `backend/prisma/schema.prisma` | テーブル定義（Prisma）。マイグレーションと型はここから生成する。サービスは `src/db/prisma.ts` の `prisma` で DB を使う |
+| API のスキーマ | `backend/src/schemas/<機能>.schema.ts` | API の入出力の定義（zod）。入力チェック、型、OpenAPI のドキュメントはここから作る |
+| ルーター | `backend/src/routes/<機能>/<機能>.router.ts` | 入口。`createApiRouter` の `route()` で、URL・スキーマ・ハンドラーを書く。サービスを呼ぶ |
+| サービス | `backend/src/services/<機能>/<機能>Service.ts` | ビジネスロジック。DB の CRUD。見つからないときなどは例外（`error.exceptions.ts`）を投げる |
+| DB のスキーマ | `backend/prisma/schema.prisma` | テーブル定義（Prisma）。マイグレーションと型はここから生成する。サービスは `src/db/prisma.ts` の `prisma` で DB を使う |
 
 ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`）。
+
+#### ルーターの書き方（`routes/apiRouter.ts`）
+- `createApiRouter({ basePath, tag })` でルーターを作り、`route({ method, path, summary, request, response, ... }, handler)` で API を足す。1 つの定義から、Express のルートと OpenAPI の定義の両方が登録される（コードとドキュメントがずれない）
+- `route()` の中の `handle()` が、入力の検証（だめなら 400）、型付け、レスポンスのスキーマでの parse（スキーマにない項目を落とす）、例外の受け渡しを引き受ける。**ルーターには型注釈も `as` も try/catch も書かない**
+- `auth: true` で `authenticate` を通す（ハンドラーの第 2 引数の `jwtPayload` にユーザーが入る）
+- 例外は `middleware/errorHandler.ts` がまとめてレスポンスにする：`HttpException` の子（400・401・404 など）はそのステータス、想定外のエラーは 500（中身は外に出さない）。どのルートにも一致しなければ 404。エラーの形は `{ message, issues? }`（`schemas/common.schema.ts` の `ErrorResponse`）
+- 入力チェックのエラーメッセージは日本語（`z.config(z.locales.ja())`）。項目ごとに分かりやすい文にしたいときはスキーマに書く
+
+#### API のスキーマ（zod）の決まり
+- zod は `'zod'` ではなく `src/openapi/zod.ts` の `z` を import する（`.openapi()` を使うため）
+- 名前は `<動詞><リソース><Params|Query|Body|Response>`（例：`CreateArticleBody`、`ArticleResponse`）。`.openapi('名前')` で同じ名前を付けると、OpenAPI の部品（components）になる
+- 基準のスキーマ（例：`Article`）から派生させる。入力は `pick` で受け取る項目を明示し、出力は基準そのものか `omit`
+- DB の型（Prisma）と API の型は分ける。パスワードなど、返してはいけない項目はレスポンスのスキーマに入れない
 import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイルが読まれる）。`req.jwtPayload` の型は `src/types/express.d.ts`。
 
 ### DB（`backend/prisma/schema.prisma`）
@@ -53,7 +70,7 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - Prisma クライアントは `backend/src/generated/prisma`（git には入れない。`npm install` と起動時に生成される）
 
 ### 認証の流れ
-1. `POST /auth/signin` に `{ email, password }` を送る → `{ email, token }` が返る（失敗時は `{}` が status 200 で返る）
+1. `POST /auth/signin` に `{ email, password }` を送る → `{ email, token }` が返る。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）
 2. フロントは `LoginContext`（`frontend/src/app/contexts/login.tsx`）にトークンを保存する
 3. 認証が必要な API は、`Authorization` ヘッダーに**トークンをそのまま**入れる（`Bearer ` は付けない）。`middleware/authenticate.ts` が検証し、`req.jwtPayload` に `{ email }` を入れる（トークンがない・不正なら 401）
 4. JWT の中身は **email だけ**（ユーザー ID は入っていない）。有効期限は 10 分（`config/jwt-config.ts`）
@@ -70,6 +87,8 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - backend のチェック：`cd backend` で `npm run lint`（ESLint）、`npm run typecheck`、`npm run build`
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
+- API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
+- フロントで API の型が要るときは、`src/app/types/api.d.ts` の `components["schemas"]["名前"]` を使う（手で型を書かない）
 - テストユーザー：`sample@test.com` / `password`
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（起動時にマイグレーションと seed が流れる）
 - スキーマを変えたとき：`cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
@@ -86,7 +105,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - `routes/users/users.router.ts`：ユーザー登録が GET の空の枠（パスワードが URL に乗るので POST /users にする）
 - ログイン状態が React の Context にしかないため、ページを再読み込みするとログアウトする
 - パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
-- サインイン失敗時も status 200 で `{}` を返す（401 にすると分かりやすい）
+- サインインで、パスワードのハッシュを条件に DB を検索している（`UserService.searchUser`）。bcrypt では毎回ハッシュが変わるので、email で 1 人を探してからパスワードを照合する形にする（bcrypt 化と一緒に直す）
 - JWT の secret がコードに直書き
 
 ## 守ること
@@ -98,6 +117,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
 - 新しい API は「スキーマ → サービス → ルーター → フロント」の順に足す（手順は `/add-api-feature` スキル）
 - 生の SQL は書かない。複雑な処理は Prisma の機能、サービス内での組み合わせ、Client Extensions で対処する
+- ツールやパッケージを足したら、利用状況を外部に送る機能（テレメトリー）がないか確かめ、あれば止める（止め方は `docs/decisions.md`）
 - 他のユーザーのメモを読み書き・削除できないよう、サービスでは必ず `author_id` で絞り込む
 - 機能ごとにブランチを切り、コミットを細かく分ける（レビューしやすくするため）
 
@@ -125,4 +145,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - 2026-12-02：フォークして clone。ベースコードを読み、この CLAUDE.md とスキルを作成。機能の実装はまだ
 - 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Mac と Windows のどちらでも動く手順を整備（Windows は WSL 2・Docker Desktop・mise）。backend を TypeScript 化（PR #2、マージ済み）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。CI（GitHub Actions：Lint・型チェック・ビルド）を追加（PR #3、マージ済み）
-- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（`chore/prisma`）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。次は zod / OpenAPI の土台、そのあとメモの CRUD
+- 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（`feat/api-foundation`）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。次は JWT の secret を環境変数へ、そのあとメモの CRUD
