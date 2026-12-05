@@ -90,7 +90,14 @@ cd ../backend && npm install && npm run env:setup  # .env を作り、JWT_SECRET
 cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を先に起動）
 ```
 
-- backend のチェック：`cd backend` で `npm run lint`（ESLint）、`npm run typecheck`、`npm run build`
+- backend のチェック：`cd backend` で `npm run lint`（ESLint）、`npm run typecheck`、`npm test`（vitest。単体テストと API テスト）、`npm run build`
+- テストの方針（テストピラミッド。種類ごとに確かめることを分け、同じことをくり返さない）
+  - **単体テスト**：ルールの細部。`AuthService`（トークンの発行・検証）と、zod のスキーマ（入力のバリデーション：境界値・空白・文言）
+  - **API テスト**（supertest）：HTTP の動き。`createApp()`（`src/app.ts`）にリクエストを送り、ルート → `handle()` → スキーマ → 認証 → Cookie のつながり、ステータス、本文の形を確かめる。サービスは `vi.mock` でモックにする（DB は使わない）。バリデーションは代表の 1 つだけ（細部は単体テスト）
+  - **E2E**（Playwright、これから）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行）
+  - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
+  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
+- テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
@@ -152,3 +159,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05：画面の仕様書を `docs/screens/` に書く（`docs/screens`）。まずシンプル版（一覧ページと、追加・編集ページを分ける）で書き、画面を作る。Notion 風にするときに仕様書も直す。ログインの持ち方を決定：トークンは Express が httpOnly の Cookie で発行する（`feat/cookie-auth`）。CORS は `FRONTEND_ORIGIN`（初期値 `http://localhost:3000`）＋ `credentials: true`。再読み込みしたら、ブラウザから `GET /users/me` を 1 回呼んでログイン状態を戻す。`POST /auth/signout` で Cookie を消す。有効期限は 1 時間で、ログインが必要な API を呼ぶたびに `handle()` が発行し直す（スライディング）。Next.js のサーバーでの検証やリフレッシュトークンは改善点として docs に書く。順番は cookie-auth → メモの画面 → README などの提出物
 - 2026-12-05（続き）：画面の仕様書をマージ（PR #11）。ログインを httpOnly の Cookie に変更（`feat/cookie-auth`）：サインインで Cookie を発行、`authenticate` が検証して期限を延ばす、`POST /auth/signout`・`GET /users/me` を追加、フロントは `apiFetch()` と `/users/me` でログイン状態を戻す。curl とブラウザで確認済み（再読み込みしてもログインが続く、`document.cookie` にトークンが出ない、他人のメモは 404）。テストの方針を決定：単体テスト（vitest。`AuthService` と zod のスキーマ）と E2E（Playwright。画面の流れ＋ `page.request` で他人のメモは 404）。supertest は使わない。順番は cookie-auth → メモの画面 → テスト → README などの提出物
 - 2026-12-05（続き 2）：Cookie 認証をマージ（PR #12）。メモの画面を作成（`feat/memo-screens`）：トップ（ログイン状態で振り分け）、一覧（削除）、追加・編集（同じ `MemoForm`）、サインイン画面の手直し。共通の `useApi`（401 ならサインイン画面の `?expired=1` へ）と `useRequireLogin`（未ログインならサインイン画面へ）。ブラウザで確認済み。Windows で新しいページが 404 になったので、frontend に `WATCHPACK_POLLING=true` を追加。**これで必須の要件は完了**。次はテスト（vitest・Playwright）→ README などの提出物
+- 2026-12-05（続き 3）：メモの画面をマージ（PR #13）。backend のテストを追加（`test/unit`）：vitest の単体テスト（`AuthService`・入力のバリデーション）と、supertest の API テスト（認証・Cookie・CORS・ステータス・本文の形。サービスはモック）。他人のメモに触れないことだけは例外として、Prisma をモックにした `ArticleService` の単体テストも書いた（curl で sample の Cookie から other のメモを DELETE・PUT・GET しても 404 で、メモが残ることも確認済み）。計 91 件、CI でも実行。テストのために Express の組み立てを `src/app.ts` の `createApp()` に分けた。次は E2E（Playwright）

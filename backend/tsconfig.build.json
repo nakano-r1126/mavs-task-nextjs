@@ -1,0 +1,6 @@
+{
+  // npm run build 用。テスト（*.test.ts）とテスト用の部品（src/test/）は dist に出さない
+  // 型チェックの npm run typecheck では、テストも確認する
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts", "src/test"]
+}

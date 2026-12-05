@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   backend:
-    name: backend（Lint・型チェック・ビルド）
+    name: backend（Lint・型チェック・テスト・ビルド）
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -32,6 +32,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # 単体テストと API テスト（DB は使わない。必要な環境変数は vitest.config.ts でテスト用の値を入れている）
+      - run: npm test
       - run: npm run build
       # OpenAPI（docs/api/openapi.json）がコードの最新の状態と一致しているか確認する（ずれていたら npm run openapi し忘れ）
       - run: npm run openapi
