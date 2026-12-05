@@ -49,6 +49,16 @@ type RouteDefinition<S extends RequestSchemas, R extends z.ZodType> = {
   responseDescription?: string;
   // 起こりうるエラー（400・401・500 は自動で載せる）
   errors?: number[];
+  // トークンの Cookie を発行する（'set'）か消す（'clear'）か。ドキュメントのレスポンスヘッダー（Set-Cookie）に載せる
+  // auth: true のルートは authenticate が期限を延ばして発行し直すので、書かなくても 'set' になる
+  // 実際の発行と削除は、ハンドラーが tokenCookie.set / clear で行う
+  tokenCookie?: 'set' | 'clear';
+};
+
+// ドキュメントに載せる Set-Cookie ヘッダーの説明
+const setCookieDescriptions: Record<'set' | 'clear', string> = {
+  set: 'トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない',
+  clear: 'トークンの Cookie を消す（`token=; Expires=Thu, 01 Jan 1970 00:00:00 GMT`）',
 };
 
 const errorDescriptions: Record<number, string> = {
@@ -113,6 +123,7 @@ export const createApiRouter = (options: { basePath: string; tag: ApiTag }) => {
     handler: (input: ValidatedInput<S>, context: HandlerContext) => Promise<z.input<R>>
   ) => {
     const { method, path, request, response, auth = false } = definition;
+    const tokenCookie = definition.tokenCookie ?? (auth ? 'set' : undefined);
 
     // ドキュメントに載せるエラー
     const errorStatuses = new Set([...(definition.errors ?? []), 400, 500]);
@@ -120,6 +131,9 @@ export const createApiRouter = (options: { basePath: string; tag: ApiTag }) => {
     const responses: Record<string, ResponseConfig> = {
       [definition.status ?? 200]: {
         description: definition.responseDescription ?? '成功',
+        headers: tokenCookie
+          ? { 'Set-Cookie': { description: setCookieDescriptions[tokenCookie], schema: { type: 'string' } } }
+          : undefined,
         content: { 'application/json': { schema: response } },
       },
     };

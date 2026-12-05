@@ -33,6 +33,8 @@ export interface paths {
                 /** @description サインイン成功 */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -99,6 +101,8 @@ export interface paths {
                 /** @description 成功 */
                 200: {
                     headers: {
+                        /** @description トークンの Cookie を消す（`token=; Expires=Thu, 01 Jan 1970 00:00:00 GMT`） */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -154,6 +158,8 @@ export interface paths {
                 /** @description 成功 */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -220,6 +226,8 @@ export interface paths {
                 /** @description 成功 */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -273,6 +281,8 @@ export interface paths {
                 /** @description 作成したメモ */
                 201: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -336,6 +346,8 @@ export interface paths {
                 /** @description 成功 */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -402,6 +414,8 @@ export interface paths {
                 /** @description 更新したメモ */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -462,6 +476,8 @@ export interface paths {
                 /** @description 削除したメモ */
                 200: {
                     headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
                         [name: string]: unknown;
                     };
                     content: {
@@ -518,7 +534,7 @@ export interface components {
         SigninResponse: {
             /** @example 1 */
             id: number;
-            /** @example サンプル */
+            /** @example sample */
             name: string;
             /**
              * Format: email
@@ -553,7 +569,7 @@ export interface components {
         UserResponse: {
             /** @example 1 */
             id: number;
-            /** @example サンプル */
+            /** @example sample */
             name: string;
             /**
              * Format: email

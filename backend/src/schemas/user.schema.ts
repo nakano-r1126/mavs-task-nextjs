@@ -4,7 +4,7 @@ import { z } from '../openapi/zod.js';
 export const User = z
   .object({
     id: z.number().int().openapi({ example: 1 }),
-    name: z.string().openapi({ example: 'サンプル' }),
+    name: z.string().openapi({ example: 'sample' }),
     email: z.email().openapi({ example: 'sample@test.com' }),
   })
   .openapi('User');

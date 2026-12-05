@@ -24,6 +24,7 @@ route(
     response: SigninResponse,
     responseDescription: 'サインイン成功',
     errors: [401],
+    tokenCookie: 'set',
   },
   async ({ body }, { tokenCookie }) => {
     // メールアドレスとパスワードが一致するユーザーを探す
@@ -49,6 +50,7 @@ route(
       'トークンの Cookie を消す。有効期限が切れていても消せるよう、ログインしていなくても呼べる（JavaScript からは httpOnly の Cookie を消せないため、この API で消す）',
     request: {},
     response: SignoutResponse,
+    tokenCookie: 'clear',
   },
   async (input, { tokenCookie }) => {
     tokenCookie.clear();
