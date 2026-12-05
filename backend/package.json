@@ -5,9 +5,11 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "nodemon",
-    "build": "tsc",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "postinstall": "prisma generate",
@@ -49,6 +51,7 @@
     "@types/express": "^4.17.25",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^24.19.4",
+    "@types/supertest": "7.2.1",
     "@types/swagger-ui-express": "4.1.8",
     "dotenv": "17.4.2",
     "eslint": "^9.39.5",
@@ -56,8 +59,10 @@
     "nodemon": "^2.0.22",
     "prisma": "7.10.1",
     "rimraf": "^3.0.2",
+    "supertest": "7.3.2",
     "tsx": "^4.23.15",
     "typescript": "~5.9.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.2"
   }
 }

@@ -1,0 +1,183 @@
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../app.js';
+import { NotFoundException } from '../../error.exceptions.js';
+import { tokenCookieOf } from '../../test/auth.js';
+
+// DB を使う ArticleService はモックにする
+// 他人のメモを author_id で絞り込めているかは、ArticleService.test.ts（Prisma をモック）と E2E（本物の DB）で確かめる
+const articleService = vi.hoisted(() => ({
+  list: vi.fn(),
+  get: vi.fn(),
+  create: vi.fn(),
+  update: vi.fn(),
+  delete: vi.fn(),
+}));
+vi.mock('../../services/articles/ArticleService.js', () => ({
+  default: class {
+    list = articleService.list;
+    get = articleService.get;
+    create = articleService.create;
+    update = articleService.update;
+    delete = articleService.delete;
+  },
+}));
+
+const app = createApp();
+const cookie = tokenCookieOf(1);
+const memo = {
+  id: 5,
+  title: '買い物リスト',
+  content: '牛乳',
+  createdAt: '2026-12-05T10:00:00.000Z',
+  updatedAt: '2026-12-05T10:00:00.000Z',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  // vi.spyOn で差し替えたもの（console.error）を元に戻す
+  vi.restoreAllMocks();
+});
+
+describe('認証', () => {
+  const routes: { method: 'get' | 'post' | 'put' | 'delete'; path: string }[] = [
+    { method: 'get', path: '/articles' },
+    { method: 'get', path: '/articles/5' },
+    { method: 'post', path: '/articles' },
+    { method: 'put', path: '/articles/5' },
+    { method: 'delete', path: '/articles/5' },
+  ];
+
+  it.each(routes)('Cookie がなければ $method $path は 401 で、サービスを呼ばない', async ({ method, path }) => {
+    const response = await request(app)[method](path).send({ title: 'a', content: '' });
+    expect(response.status).toBe(401);
+    for (const fn of Object.values(articleService)) expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /articles', () => {
+  it('トークンのユーザーで一覧を取り、{ items: [...] } で返す', async () => {
+    articleService.list.mockResolvedValue([memo]);
+
+    const response = await request(app).get('/articles').set('Cookie', cookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: [memo] });
+    expect(articleService.list).toHaveBeenCalledWith({ userId: 1 });
+  });
+
+  it('authorId など、スキーマにない項目は返さない', async () => {
+    articleService.list.mockResolvedValue([{ ...memo, authorId: 1 }]);
+
+    const response = await request(app).get('/articles').set('Cookie', cookie);
+
+    expect(response.body.items[0]).not.toHaveProperty('authorId');
+  });
+});
+
+describe('GET /articles/:id', () => {
+  it('URL の id を数値にしてサービスに渡す', async () => {
+    articleService.get.mockResolvedValue(memo);
+
+    const response = await request(app).get('/articles/5').set('Cookie', cookie);
+
+    expect(response.status).toBe(200);
+    expect(articleService.get).toHaveBeenCalledWith({ userId: 1 }, 5);
+  });
+
+  it('id が数値でなければ 400 で、サービスを呼ばない', async () => {
+    const response = await request(app).get('/articles/abc').set('Cookie', cookie);
+
+    expect(response.status).toBe(400);
+    expect(response.body.issues[0].path).toBe('params.id');
+    expect(articleService.get).not.toHaveBeenCalled();
+  });
+
+  it('サービスが「見つからない」を投げたら 404（他人のメモも同じ）', async () => {
+    articleService.get.mockRejectedValue(new NotFoundException('メモが見つかりません'));
+
+    const response = await request(app).get('/articles/5').set('Cookie', cookie);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ message: 'メモが見つかりません' });
+  });
+
+  it('想定外のエラーは 500 で、中身は返さない', async () => {
+    articleService.get.mockRejectedValue(new Error('DB の接続が切れた'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const response = await request(app).get('/articles/5').set('Cookie', cookie);
+
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ message: 'サーバーでエラーが発生しました' });
+  });
+});
+
+describe('POST /articles', () => {
+  it('作成すると 201 で、タイトルの前後の空白を除いてサービスに渡す', async () => {
+    articleService.create.mockResolvedValue(memo);
+
+    const response = await request(app)
+      .post('/articles')
+      .set('Cookie', cookie)
+      .send({ title: '  買い物リスト  ', content: '牛乳' });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toEqual(memo);
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '買い物リスト', content: '牛乳' });
+  });
+
+  it('authorId を送っても受け取らない（作者はトークンのユーザー）', async () => {
+    articleService.create.mockResolvedValue(memo);
+
+    await request(app).post('/articles').set('Cookie', cookie).send({ title: 'a', content: '', authorId: 2 });
+
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: 'a', content: '' });
+  });
+
+  it('タイトルが空なら 400 と issues を返し、サービスを呼ばない', async () => {
+    const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: '' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.issues).toEqual([{ path: 'body.title', message: 'タイトルを入力してください' }]);
+    expect(articleService.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /articles/:id', () => {
+  it('id と入力をサービスに渡し、更新したメモを返す', async () => {
+    articleService.update.mockResolvedValue({ ...memo, title: '更新後' });
+
+    const response = await request(app)
+      .put('/articles/5')
+      .set('Cookie', cookie)
+      .send({ title: '更新後', content: '牛乳' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.title).toBe('更新後');
+    expect(articleService.update).toHaveBeenCalledWith({ userId: 1 }, 5, { title: '更新後', content: '牛乳' });
+  });
+});
+
+describe('DELETE /articles/:id', () => {
+  it('id をサービスに渡し、消したメモを返す', async () => {
+    articleService.delete.mockResolvedValue(memo);
+
+    const response = await request(app).delete('/articles/5').set('Cookie', cookie);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(memo);
+    expect(articleService.delete).toHaveBeenCalledWith({ userId: 1 }, 5);
+  });
+
+  it('サービスが「見つからない」を投げたら 404', async () => {
+    articleService.delete.mockRejectedValue(new NotFoundException('メモが見つかりません'));
+
+    const response = await request(app).delete('/articles/5').set('Cookie', cookie);
+
+    expect(response.status).toBe(404);
+  });
+});
