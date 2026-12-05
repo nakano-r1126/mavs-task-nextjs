@@ -42,3 +42,10 @@
 	opacity: 0.6;
 	cursor: default;
 }
+.loginForm_switch {
+	margin-top: 24px;
+	text-align: center;
+}
+.loginForm_switch a {
+	color: #2563eb;
+}

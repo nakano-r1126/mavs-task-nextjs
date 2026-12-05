@@ -6,6 +6,7 @@ import { LoginResponse } from "@/app/types/Login/LoginResponse";
 import type { ApiError } from "@/app/types/ApiError";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { apiFetch } from "@/app/lib/api";
 import styles from "./loginForm.module.css";
 
@@ -109,6 +110,10 @@ export default function LoginForm({ expired }: { expired: boolean }) {
 					{isSubmitting ? "サインイン中…" : "サインイン"}
 				</button>
 			</form>
+
+			<p className={styles.loginForm_switch}>
+				アカウントをお持ちでない方は <Link href="/signup">ユーザー登録</Link>
+			</p>
 		</div>
 	);
 }
