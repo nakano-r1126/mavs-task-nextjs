@@ -16,6 +16,8 @@ services:
     environment:
       - HOST=0.0.0.0
       - CHOKIDAR_USEPOLLING=true
+      # Next.js 14 は Watchpack でファイルを監視する。Windows では、これがないと新しく足したページ（ルート）に気づかない
+      - WATCHPACK_POLLING=true
     env_file:
       - ./frontend/.env
     depends_on:

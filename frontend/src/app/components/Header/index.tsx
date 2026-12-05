@@ -22,16 +22,13 @@ export default function Header() {
 				メモアプリ
 			</h1>
 			{/* ログインしているかの確認中は、サインインのボタンが一瞬出ないように何も表示しない */}
-			<div hidden={checking}>
-				{loginData && (
-					<div>
-						<p>ようこそ！</p>
-						<p>{loginData?.email}さん</p>
-					</div>
-				)}
+			<div className={styles.header_user} hidden={checking}>
+				{loginData && <p>{loginData.email}</p>}
 
 				{loginData ? (
-					<button onClick={logout}>ログアウト</button>
+					<button className={styles.header_button} onClick={logout}>
+						ログアウト
+					</button>
 				) : (
 					<button
 						className={styles.header_button}

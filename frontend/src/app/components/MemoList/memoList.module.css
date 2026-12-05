@@ -1,0 +1,61 @@
+.memoList {
+	max-width: 720px;
+	margin: 24px auto;
+	padding: 0 16px;
+}
+.memoList_header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 16px;
+}
+.memoList_newButton {
+	padding: 8px 16px;
+	border-radius: 6px;
+	background-color: #2563eb;
+	color: #fff;
+}
+.memoList_error {
+	margin-bottom: 16px;
+	color: #dc2626;
+}
+.memoList_items {
+	list-style: none;
+}
+.memoList_item {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+	margin-bottom: 12px;
+	padding: 16px;
+	border: 1px solid #e5e7eb;
+	border-radius: 8px;
+}
+.memoList_link {
+	flex: 1;
+	min-width: 0;
+}
+.memoList_title {
+	font-weight: bold;
+	margin-bottom: 4px;
+	word-break: break-all;
+}
+.memoList_content {
+	margin-bottom: 4px;
+	color: #4b5563;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.memoList_date {
+	font-size: 12px;
+	color: #6b7280;
+}
+.memoList_deleteButton {
+	padding: 4px 12px;
+	border: 1px solid #dc2626;
+	border-radius: 6px;
+	background-color: transparent;
+	color: #dc2626;
+	cursor: pointer;
+}
