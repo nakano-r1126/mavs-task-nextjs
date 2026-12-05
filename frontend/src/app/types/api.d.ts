@@ -14,8 +14,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * サインインしてトークンを受け取る
-         * @description メールアドレスとパスワードが正しければ、認証が必要な API で使うトークン（有効期限 10 分）を返す
+         * サインインする
+         * @description メールアドレスとパスワードが正しければ、トークンを httpOnly の Cookie で発行し、ログインしたユーザーを返す。トークンの有効期限は 1 時間（ログインが必要な API を呼ぶたびに延びる）
          */
         post: {
             parameters: {
@@ -68,6 +68,129 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/signout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * サインアウトする
+         * @description トークンの Cookie を消す。有効期限が切れていても消せるよう、ログインしていなくても呼べる（JavaScript からは httpOnly の Cookie を消せないため、この API で消す）
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignoutResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ログイン中のユーザーを取得する
+         * @description フロントは httpOnly の Cookie を読めないので、ページを開いたときにこの API でログインしているかを確かめる。ログインしていなければ 401
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -393,13 +516,15 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         SigninResponse: {
+            /** @example 1 */
+            id: number;
+            /** @example サンプル */
+            name: string;
             /**
              * Format: email
              * @example sample@test.com
              */
             email: string;
-            /** @description 認証が必要な API の Authorization ヘッダーに入れるトークン（有効期限 10 分） */
-            token: string;
         };
         ErrorResponse: {
             /** @example 入力内容が正しくありません */
@@ -420,6 +545,21 @@ export interface components {
             email: string;
             /** @example password */
             password: string;
+        };
+        SignoutResponse: {
+            /** @example サインアウトしました */
+            message: string;
+        };
+        UserResponse: {
+            /** @example 1 */
+            id: number;
+            /** @example サンプル */
+            name: string;
+            /**
+             * Format: email
+             * @example sample@test.com
+             */
+            email: string;
         };
         ListArticlesResponse: {
             items: components["schemas"]["ArticleResponse"][];

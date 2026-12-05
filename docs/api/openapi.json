@@ -18,35 +18,44 @@
     },
     {
       "name": "auth",
-      "description": "サインイン（トークンの発行）"
+      "description": "サインイン・サインアウト（トークンの Cookie の発行と削除）"
+    },
+    {
+      "name": "users",
+      "description": "ユーザー"
     }
   ],
   "components": {
     "securitySchemes": {
       "token": {
         "type": "apiKey",
-        "in": "header",
-        "name": "Authorization",
-        "description": "`POST /auth/signin` で受け取ったトークンを、そのまま入れる（`Bearer ` は付けない）"
+        "in": "cookie",
+        "name": "token",
+        "description": "`POST /auth/signin` で発行される httpOnly の Cookie。ブラウザが自動で付けて送る（フロントは `credentials: 'include'` で呼ぶ）。ログインが必要な API を呼ぶたびに、期限を延ばして発行し直す"
       }
     },
     "schemas": {
       "SigninResponse": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "サンプル"
+          },
           "email": {
             "type": "string",
             "format": "email",
             "example": "sample@test.com"
-          },
-          "token": {
-            "type": "string",
-            "description": "認証が必要な API の Authorization ヘッダーに入れるトークン（有効期限 10 分）"
           }
         },
         "required": [
-          "email",
-          "token"
+          "id",
+          "name",
+          "email"
         ]
       },
       "ErrorResponse": {
@@ -99,6 +108,41 @@
         "required": [
           "email",
           "password"
+        ]
+      },
+      "SignoutResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "サインアウトしました"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "UserResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "サンプル"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "sample@test.com"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
         ]
       },
       "ListArticlesResponse": {
@@ -198,8 +242,8 @@
         "tags": [
           "auth"
         ],
-        "summary": "サインインしてトークンを受け取る",
-        "description": "メールアドレスとパスワードが正しければ、認証が必要な API で使うトークン（有効期限 10 分）を返す",
+        "summary": "サインインする",
+        "description": "メールアドレスとパスワードが正しければ、トークンを httpOnly の Cookie で発行し、ログインしたユーザーを返す。トークンの有効期限は 1 時間（ログインが必要な API を呼ぶたびに延びる）",
         "requestBody": {
           "content": {
             "application/json": {
@@ -216,6 +260,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SigninResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/signout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "サインアウトする",
+        "description": "トークンの Cookie を消す。有効期限が切れていても消せるよう、ログインしていなくても呼べる（JavaScript からは httpOnly の Cookie を消せないため、この API で消す）",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "ログイン中のユーザーを取得する",
+        "description": "フロントは httpOnly の Cookie を読めないので、ページを開いたときにこの API でログインしているかを確かめる。ログインしていなければ 401",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
                 }
               }
             }
