@@ -1,0 +1,59 @@
+.memoForm {
+	max-width: 720px;
+	margin: 24px auto;
+	padding: 0 16px;
+}
+.memoForm_heading {
+	margin-bottom: 16px;
+}
+.memoForm_label {
+	display: block;
+	margin: 16px 0 4px;
+	font-weight: bold;
+}
+.memoForm_input,
+.memoForm_textarea {
+	display: block;
+	width: 100%;
+	padding: 8px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	font: inherit;
+}
+.memoForm_textarea {
+	resize: vertical;
+}
+.memoForm_fieldError,
+.memoForm_error {
+	margin-top: 4px;
+	color: #dc2626;
+}
+.memoForm_error {
+	margin-bottom: 16px;
+}
+.memoForm_buttons {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 24px;
+}
+.memoForm_cancelButton {
+	padding: 8px 16px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+}
+.memoForm_saveButton {
+	padding: 8px 24px;
+	border: none;
+	border-radius: 6px;
+	background-color: #2563eb;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+.memoForm_saveButton:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.memoForm_link {
+	text-decoration: underline;
+}
