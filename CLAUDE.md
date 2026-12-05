@@ -11,7 +11,7 @@
 - [ ] メモの追加・編集：入力項目はタイトルと本文
 
 ### 任意
-- [ ] ユーザー登録（ユーザー名・メールアドレス・パスワード）
+- [x] ユーザー登録（ユーザー名・メールアドレス・パスワード）… `POST /users`、画面は `/signup`
 - [ ] その他、アプリに必要と思う機能（フレームワーク移行や AI を使った開発環境なども自由）
 
 ### 提出物
@@ -62,7 +62,7 @@ docs/api/   openapi.json（zod から生成した API 仕様。コミットす�
 import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイルが読まれる）。`req.jwtPayload` の型は `src/types/express.d.ts`。
 
 ### DB（`backend/prisma/schema.prisma`）
-- `users`（モデル `User`）：id, name, email (UNIQUE), password（ソルトなし SHA-256）, created_at, updated_at
+- `users`（モデル `User`）：id, name, email (UNIQUE), password（bcrypt のハッシュ。`AuthService.hashPassword` / `verifyPassword`）, created_at, updated_at
 - `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, updated_at DESC)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
   - API：一覧 `GET /articles`（`{ items: [...] }` で返す。更新日時の新しい順）、1 件 `GET /articles/:id`、作成 `POST /articles`（201）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
@@ -72,7 +72,8 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - Prisma クライアントは `backend/src/generated/prisma`（git には入れない。`npm install` と起動時に生成される）
 
 ### 認証の流れ
-1. `POST /auth/signin` に `{ email, password }` を送る → トークンが **httpOnly の Cookie**（名前 `token`）で発行され、本文はユーザー `{ id, name, email }`（本文にトークンは入れない）。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）
+1. `POST /auth/signin` に `{ email, password }` を送る → トークンが **httpOnly の Cookie**（名前 `token`）で発行され、本文はユーザー `{ id, name, email }`（本文にトークンは入れない）。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）。照合は `UserService.authenticate`（email で 1 人を探してから bcrypt で照合。見つからないときもダミーのハッシュで照合して、返事の速さで登録済みかが分からないようにする）
+   - ユーザー登録 `POST /users`（201）でも、同じくトークンを Cookie で発行し、そのままログインした状態にする。メールアドレスが登録済みなら 409（DB の UNIQUE 制約の違反 P2002 を `ConflictException` に変える）
 2. フロントはトークンを持たない（読めない）。`LoginContext`（`frontend/src/app/contexts/login.tsx`）にはユーザーだけを入れる。API は `lib/api.ts` の `apiFetch()` で呼ぶ（`credentials: 'include'` でブラウザが Cookie を付ける）
 3. ページを開いたとき（再読み込み・URL を直接開く・新しいタブ）だけ、`GET /users/me` でログインしているかを確かめる。確認中は `checking` が true
 4. 認証が必要な API は `middleware/authenticate.ts` が Cookie のトークンを検証し、`req.jwtPayload` に `{ userId }` を入れる（ない・不正・期限切れなら 401）。有効なら、期限を延ばしたトークンを Cookie で発行し直す（スライディング。操作している間はログインが続く）
@@ -114,9 +115,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 ## ベースコードの既知の問題（直したら一覧から消す）
 
-- ユーザー登録が未実装（ベースの GET の空の枠は消した。作るなら POST /users にする）
-- パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
-- サインインで、パスワードのハッシュを条件に DB を検索している（`UserService.searchUser`）。bcrypt では毎回ハッシュが変わるので、email で 1 人を探してからパスワードを照合する形にする（bcrypt 化と一緒に直す）
+- （今はなし。ユーザー登録の追加、パスワードの bcrypt 化、サインインの照合の仕方は `feat/signup` で直した）
 
 ## 守ること
 
@@ -160,3 +159,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05（続き）：画面の仕様書をマージ（PR #11）。ログインを httpOnly の Cookie に変更（`feat/cookie-auth`）：サインインで Cookie を発行、`authenticate` が検証して期限を延ばす、`POST /auth/signout`・`GET /users/me` を追加、フロントは `apiFetch()` と `/users/me` でログイン状態を戻す。curl とブラウザで確認済み（再読み込みしてもログインが続く、`document.cookie` にトークンが出ない、他人のメモは 404）。テストの方針を決定：単体テスト（vitest。`AuthService` と zod のスキーマ）と E2E（Playwright。画面の流れ＋ `page.request` で他人のメモは 404）。supertest は使わない。順番は cookie-auth → メモの画面 → テスト → README などの提出物
 - 2026-12-05（続き 2）：Cookie 認証をマージ（PR #12）。メモの画面を作成（`feat/memo-screens`）：トップ（ログイン状態で振り分け）、一覧（削除）、追加・編集（同じ `MemoForm`）、サインイン画面の手直し。共通の `useApi`（401 ならサインイン画面の `?expired=1` へ）と `useRequireLogin`（未ログインならサインイン画面へ）。ブラウザで確認済み。Windows で新しいページが 404 になったので、frontend に `WATCHPACK_POLLING=true` を追加。**これで必須の要件は完了**。次はテスト（vitest・Playwright）→ README などの提出物
 - 2026-12-05（続き 3）：メモの画面をマージ（PR #13）。backend のテストを追加（`test/unit`）：vitest の単体テスト（`AuthService`・入力のバリデーション）と、supertest の API テスト（認証・Cookie・CORS・ステータス・本文の形。サービスはモック）。他人のメモに触れないことだけは例外として、Prisma をモックにした `ArticleService` の単体テストも書いた（curl で sample の Cookie から other のメモを DELETE・PUT・GET しても 404 で、メモが残ることも確認済み）。計 91 件、CI でも実行。テストのために Express の組み立てを `src/app.ts` の `createApp()` に分けた。次は E2E（Playwright）
+- 2026-12-05（続き 4）：テストをマージ（PR #14）。画面を Tailwind ＋ shadcn/ui で Notion 風（サイドバー＋自動保存）に作り直すことを決定。その前にユーザー登録を作成（`feat/signup`）：`POST /users`（201・Cookie を発行してそのままログイン・登録済みは 409）、画面 `/signup`（確認用パスワードは画面だけ）、パスワードを bcrypt（`bcryptjs`。ネイティブのビルドが要らない）に変更、サインインは email で探して照合する形に。seed は起動のたびにテストユーザーのパスワードを bcrypt のハッシュに置き換えるので、DB を作り直さなくてよい（API の `node_modules` のボリュームは作り直す）。curl とブラウザで確認済み。テストは計 110 件。次は Notion 風の画面（仕様書 → Tailwind・shadcn/ui の導入 → 作り直し）→ 提出物
