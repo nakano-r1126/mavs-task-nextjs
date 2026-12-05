@@ -1,14 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LoginRequest } from "@/app/types/Login/LoginReqest";
 import { LoginResponse } from "@/app/types/Login/LoginResponse";
 import type { ApiError } from "@/app/types/ApiError";
 import { useLoginData } from "@/app/hooks/useLoginData";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { apiFetch } from "@/app/lib/api";
-import styles from "./loginForm.module.css";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import AuthCard from "@/app/components/AuthCard";
+import FormField from "@/app/components/FormField";
 
 const errorMessage = "エラーが発生しました。時間をおいてもう一度お試しください";
 
@@ -26,7 +29,7 @@ export default function LoginForm({ expired }: { expired: boolean }) {
 		formState: { errors, isSubmitting },
 	} = useForm<LoginRequest>({ defaultValues: { email: "", password: "" } });
 
-	// ログインしているのに開いたときは、メモ一覧へ移動する
+	// ログインしているのに開いたときは、メモの画面へ移動する
 	useEffect(() => {
 		if (!checking && loginData) router.replace("/memos");
 	}, [checking, loginData, router]);
@@ -68,52 +71,58 @@ export default function LoginForm({ expired }: { expired: boolean }) {
 	});
 
 	return (
-		<div className={styles.loginForm}>
-			<h2 className={styles.loginForm_heading}>サインイン</h2>
-
-			<form onSubmit={onSubmit} noValidate>
-				<label className={styles.loginForm_label} htmlFor="email">
-					メールアドレス
-				</label>
+		<AuthCard
+			title="サインイン"
+			description="メールアドレスとパスワードを入力してください"
+			footer={
+				<p>
+					アカウントをお持ちでない方は{" "}
+					<Link href="/signup" className="font-medium text-foreground underline underline-offset-4">
+						ユーザー登録
+					</Link>
+				</p>
+			}
+		>
+			<form onSubmit={onSubmit} noValidate className="grid gap-4">
 				{/* チェックの内容と文言は、API のスキーマ（SigninBody）と同じにする */}
-				<input
-					id="email"
-					type="email"
-					autoComplete="email"
-					className={styles.loginForm_input}
-					{...register("email", {
-						required: "メールアドレスの形式が正しくありません",
-						pattern: {
-							value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-							message: "メールアドレスの形式が正しくありません",
-						},
-					})}
-				/>
-				{errors.email && <p className={styles.loginForm_fieldError}>{errors.email.message}</p>}
+				<FormField id="email" label="メールアドレス" error={errors.email?.message}>
+					<Input
+						id="email"
+						type="email"
+						autoComplete="email"
+						placeholder="sample@test.com"
+						aria-invalid={errors.email ? true : undefined}
+						{...register("email", {
+							required: "メールアドレスの形式が正しくありません",
+							pattern: {
+								value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+								message: "メールアドレスの形式が正しくありません",
+							},
+						})}
+					/>
+				</FormField>
 
-				<label className={styles.loginForm_label} htmlFor="password">
-					パスワード
-				</label>
-				<input
-					id="password"
-					type="password"
-					autoComplete="current-password"
-					className={styles.loginForm_input}
-					{...register("password", { required: "パスワードを入力してください" })}
-				/>
-				{errors.password && <p className={styles.loginForm_fieldError}>{errors.password.message}</p>}
+				<FormField id="password" label="パスワード" error={errors.password?.message}>
+					<Input
+						id="password"
+						type="password"
+						autoComplete="current-password"
+						aria-invalid={errors.password ? true : undefined}
+						{...register("password", { required: "パスワードを入力してください" })}
+					/>
+				</FormField>
 
-				{error && <p className={styles.loginForm_error}>{error}</p>}
+				{error && (
+					<p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+						{error}
+					</p>
+				)}
 
 				{/* 送信中は押せなくして、二重に送らないようにする */}
-				<button className={styles.loginForm_button} type="submit" disabled={isSubmitting}>
+				<Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
 					{isSubmitting ? "サインイン中…" : "サインイン"}
-				</button>
+				</Button>
 			</form>
-
-			<p className={styles.loginForm_switch}>
-				アカウントをお持ちでない方は <Link href="/signup">ユーザー登録</Link>
-			</p>
-		</div>
+		</AuthCard>
 	);
 }

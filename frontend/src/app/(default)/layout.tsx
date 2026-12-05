@@ -1,4 +1,4 @@
-import Header from "../components/Header";
+import { Toaster } from "@/components/ui/sonner";
 import { LoginProvider } from "../contexts/login";
 
 export default function DefaultLayout({
@@ -8,8 +8,9 @@ export default function DefaultLayout({
 }>) {
 	return (
 		<LoginProvider>
-			<Header />
 			{children}
+			{/* 「〇〇を削除しました」などの短い通知（トースト）を、画面の下に出す */}
+			<Toaster position="bottom-center" />
 		</LoginProvider>
 	);
 }
