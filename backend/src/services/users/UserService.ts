@@ -5,12 +5,7 @@ import AuthService from '../auth/AuthService.js';
 
 const authService = new AuthService();
 
-// 返却するユーザー情報（パスワードは含めない）
-export type UserData = {
-  id: number;
-  name: string;
-  email: string;
-};
+import type { UserData } from '../../schemas/user.schema.js';
 
 // クラス
 class UserService {

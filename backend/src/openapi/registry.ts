@@ -11,11 +11,12 @@ export type ApiTag = {
 
 export const tags: ApiTag[] = [];
 
-// 認証が必要な API の説明。Authorization ヘッダーにトークンをそのまま入れる
+// 認証が必要な API の説明。トークンは httpOnly の Cookie で受け取る
 export const securitySchemeName = 'token';
 registry.registerComponent('securitySchemes', securitySchemeName, {
   type: 'apiKey',
-  in: 'header',
-  name: 'Authorization',
-  description: '`POST /auth/signin` で受け取ったトークンを、そのまま入れる（`Bearer ` は付けない）',
+  in: 'cookie',
+  name: 'token',
+  description:
+    '`POST /auth/signin` で発行される httpOnly の Cookie。ブラウザが自動で付けて送る（フロントは `credentials: \'include\'` で呼ぶ）。ログインが必要な API を呼ぶたびに、期限を延ばして発行し直す',
 });

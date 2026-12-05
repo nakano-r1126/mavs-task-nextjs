@@ -7,6 +7,7 @@ import { ErrorResponse } from '../schemas/common.schema.js';
 import { BadRequestException } from '../error.exceptions.js';
 import authenticate from '../middleware/authenticate.js';
 import type { TokenPayload } from '../services/auth/AuthService.js';
+import { clearTokenCookie, setTokenCookie } from '../tokenCookie.js';
 
 // リクエストのうち、zod で検証する部分
 type RequestSchemas = {
@@ -22,6 +23,12 @@ type ValidatedInput<S extends RequestSchemas> = z.output<z.ZodObject<S>>;
 type HandlerContext = {
   // 認証済みのユーザー（auth: true のルートだけ入る）
   jwtPayload: TokenPayload | undefined;
+  // トークンの Cookie の発行と削除（サインイン・サインアウトで使う）
+  // ルーターに res を直接さわらせず、Cookie の設定を tokenCookie.ts の 1 か所にまとめるため、関数で渡す
+  tokenCookie: {
+    set: (userId: number) => void;
+    clear: () => void;
+  };
 };
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -76,7 +83,13 @@ export const handle = <S extends RequestSchemas, R extends z.ZodType>(
         throw new BadRequestException(undefined, issues);
       }
 
-      const result = await handler(parsed.data, { jwtPayload: req.jwtPayload });
+      const result = await handler(parsed.data, {
+        jwtPayload: req.jwtPayload,
+        tokenCookie: {
+          set: (userId) => setTokenCookie(res, userId),
+          clear: () => clearTokenCookie(res),
+        },
+      });
       res.status(definition.status ?? 200).json(definition.response.parse(result));
     } catch (error) {
       next(error);
