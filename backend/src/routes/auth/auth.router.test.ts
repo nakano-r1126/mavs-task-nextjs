@@ -5,10 +5,10 @@ import AuthService from '../../services/auth/AuthService.js';
 import { setCookiesOf } from '../../test/auth.js';
 
 // DB を使う UserService はモックにする（このテストで確かめるのは、HTTP の入出力と Cookie）
-const userService = vi.hoisted(() => ({ searchUser: vi.fn(), getUser: vi.fn() }));
+const userService = vi.hoisted(() => ({ authenticate: vi.fn(), getUser: vi.fn() }));
 vi.mock('../../services/users/UserService.js', () => ({
   default: class {
-    searchUser = userService.searchUser;
+    authenticate = userService.authenticate;
     getUser = userService.getUser;
   },
 }));
@@ -22,7 +22,7 @@ describe('POST /auth/signin', () => {
   });
 
   it('成功すると 200 でユーザーを返し、トークンは httpOnly の Cookie で返す（本文には入れない）', async () => {
-    userService.searchUser.mockResolvedValue([sample]);
+    userService.authenticate.mockResolvedValue(sample);
 
     const response = await request(app)
       .post('/auth/signin')
@@ -42,14 +42,14 @@ describe('POST /auth/signin', () => {
     expect(new AuthService().checkToken(token)).toEqual({ userId: 1 });
   });
 
-  it('入力したメールアドレスとパスワードでユーザーを探す', async () => {
-    userService.searchUser.mockResolvedValue([sample]);
+  it('入力したメールアドレスとパスワードで照合する', async () => {
+    userService.authenticate.mockResolvedValue(sample);
     await request(app).post('/auth/signin').send({ email: 'sample@test.com', password: 'password' });
-    expect(userService.searchUser).toHaveBeenCalledWith('', '', 'sample@test.com', 'password');
+    expect(userService.authenticate).toHaveBeenCalledWith('sample@test.com', 'password');
   });
 
-  it('ユーザーが見つからなければ 401（どちらが違うかは教えない）。Cookie は返さない', async () => {
-    userService.searchUser.mockResolvedValue([]);
+  it('照合できなければ 401（どちらが違うかは教えない）。Cookie は返さない', async () => {
+    userService.authenticate.mockResolvedValue(null);
 
     const response = await request(app).post('/auth/signin').send({ email: 'sample@test.com', password: 'wrong' });
 
@@ -58,7 +58,7 @@ describe('POST /auth/signin', () => {
     expect(setCookiesOf(response.headers)).toEqual([]);
   });
 
-  it('入力の形式が違えば 400 と issues を返し、ユーザーを探さない', async () => {
+  it('入力の形式が違えば 400 と issues を返し、照合しない', async () => {
     const response = await request(app).post('/auth/signin').send({ email: 'sample', password: '' });
 
     expect(response.status).toBe(400);
@@ -66,7 +66,7 @@ describe('POST /auth/signin', () => {
       { path: 'body.email', message: 'メールアドレスの形式が正しくありません' },
       { path: 'body.password', message: 'パスワードを入力してください' },
     ]);
-    expect(userService.searchUser).not.toHaveBeenCalled();
+    expect(userService.authenticate).not.toHaveBeenCalled();
   });
 
   it('本文が JSON として読めなければ 400', async () => {

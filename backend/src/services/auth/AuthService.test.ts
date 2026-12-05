@@ -83,12 +83,22 @@ describe('AuthService', () => {
     });
   });
 
-  describe('hashSha256', () => {
-    it('SHA-256 の 16 進数の文字列を返す', () => {
-      // "password" の SHA-256（seed のテストユーザーのパスワード）
-      expect(authService.hashSha256('password')).toBe(
-        '5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8'
-      );
+  describe('hashPassword / verifyPassword', () => {
+    it('ハッシュは bcrypt の形式で、元のパスワードは含まない', async () => {
+      const hash = await authService.hashPassword('password');
+      expect(hash).toMatch(/^\$2[aby]\$10\$/);
+      expect(hash).not.toContain('password');
+    });
+
+    it('同じパスワードでも、ソルトが違うので毎回違うハッシュになる', async () => {
+      expect(await authService.hashPassword('password')).not.toBe(await authService.hashPassword('password'));
+    });
+
+    it('正しいパスワードなら true、違えば false', async () => {
+      const hash = await authService.hashPassword('password');
+      expect(await authService.verifyPassword('password', hash)).toBe(true);
+      expect(await authService.verifyPassword('Password', hash)).toBe(false);
+      expect(await authService.verifyPassword('', hash)).toBe(false);
     });
   });
 });

@@ -19,10 +19,13 @@ const users = [
 
 const main = async () => {
   for (const { name, email } of users) {
+    // パスワードは bcrypt のハッシュにする。すでにいるテストユーザーも、パスワードを 'password' のハッシュに置き換える
+    // （前の SHA-256 のハッシュのままだとサインインできないため。DB を作り直さなくても直るようにする）
+    const password = await authService.hashPassword('password');
     await prisma.user.upsert({
       where: { email },
-      update: {},
-      create: { name, email, password: authService.hashSha256('password') },
+      update: { password },
+      create: { name, email, password },
     });
     console.log(`seed: テストユーザー ${email} を用意しました`);
   }

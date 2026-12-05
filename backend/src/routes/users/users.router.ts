@@ -1,5 +1,5 @@
 import { createApiRouter } from '../apiRouter.js';
-import { UserResponse } from '../../schemas/user.schema.js';
+import { CreateUserBody, CreateUserResponse, UserResponse } from '../../schemas/user.schema.js';
 import { UnauthorizedException } from '../../error.exceptions.js';
 import UserService from '../../services/users/UserService.js';
 
@@ -9,6 +9,31 @@ const { router, route } = createApiRouter({
   basePath: '/users',
   tag: { name: 'users', description: 'ユーザー' },
 });
+
+/**
+ * ユーザー登録
+ */
+route(
+  {
+    method: 'post',
+    path: '/',
+    summary: 'ユーザーを登録する',
+    description:
+      'ユーザーを作り、そのままログインした状態にする（サインインと同じく、トークンを httpOnly の Cookie で発行する）。パスワードは bcrypt のハッシュにして保存する。メールアドレスが登録済みなら 409',
+    request: { body: CreateUserBody },
+    response: CreateUserResponse,
+    status: 201,
+    responseDescription: '登録成功',
+    errors: [409],
+    tokenCookie: 'set',
+  },
+  async ({ body }, { tokenCookie }) => {
+    const user = await userService.createUser(body);
+    // 登録したら、もう一度サインインさせずにログインした状態にする
+    tokenCookie.set(user.id);
+    return user;
+  }
+);
 
 /**
  * ログイン中のユーザー
