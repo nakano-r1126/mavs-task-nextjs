@@ -72,11 +72,14 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - Prisma クライアントは `backend/src/generated/prisma`（git には入れない。`npm install` と起動時に生成される）
 
 ### 認証の流れ
-1. `POST /auth/signin` に `{ email, password }` を送る → `{ email, token }` が返る。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）
-2. フロントは `LoginContext`（`frontend/src/app/contexts/login.tsx`）にトークンを保存する
-3. 認証が必要な API は、`Authorization` ヘッダーに**トークンをそのまま**入れる（`Bearer ` は付けない）。`middleware/authenticate.ts` が検証し、`req.jwtPayload` に `{ userId }` を入れる（トークンがない・不正なら 401）
-4. JWT の中身は、標準の `sub` に入れた**ユーザー ID だけ**（email は変わりうるうえ、トークンの中身は誰でも読めるので入れない）。有効期限は 10 分、アルゴリズムは HS256（`config/jwt-config.ts`）
-5. 署名の鍵（`JWT_SECRET`）は `backend/.env` に置く（コミットしない）。`npm run env:setup` が、なければランダムな 64 文字を作って書き込む（Docker の起動時にも自動で実行される）。32 文字未満・未設定なら backend は起動しない
+1. `POST /auth/signin` に `{ email, password }` を送る → トークンが **httpOnly の Cookie**（名前 `token`）で発行され、本文はユーザー `{ id, name, email }`（本文にトークンは入れない）。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）
+2. フロントはトークンを持たない（読めない）。`LoginContext`（`frontend/src/app/contexts/login.tsx`）にはユーザーだけを入れる。API は `lib/api.ts` の `apiFetch()` で呼ぶ（`credentials: 'include'` でブラウザが Cookie を付ける）
+3. ページを開いたとき（再読み込み・URL を直接開く・新しいタブ）だけ、`GET /users/me` でログインしているかを確かめる。確認中は `checking` が true
+4. 認証が必要な API は `middleware/authenticate.ts` が Cookie のトークンを検証し、`req.jwtPayload` に `{ userId }` を入れる（ない・不正・期限切れなら 401）。有効なら、期限を延ばしたトークンを Cookie で発行し直す（スライディング。操作している間はログインが続く）
+5. `POST /auth/signout` で Cookie を消す（ログインしていなくても呼べる）。ルーターで Cookie を扱うときは、ハンドラーの第 2 引数の `tokenCookie.set(userId)` / `tokenCookie.clear()` を使う（Cookie の名前と設定は `config/cookie-config.ts` と `tokenCookie.ts` にだけ書く）
+6. JWT の中身は、標準の `sub` に入れた**ユーザー ID だけ**（email は変わりうるうえ、トークンの中身は誰でも読めるので入れない）。アルゴリズムは HS256（`config/jwt-config.ts`）。有効期限は `TOKEN_EXPIRES_IN`（秒、初期値 3600）で、Cookie の期限も同じ値から作る。期限切れの動きを確かめるときは `backend/.env` で 60 などにする
+7. CORS は `FRONTEND_ORIGIN`（初期値 `http://localhost:3000`）＋ `credentials: true`（`config/cors-config.ts`）。Cookie 付きのリクエストでは `*` が使えないため
+8. 署名の鍵（`JWT_SECRET`）は `backend/.env` に置く（コミットしない）。`npm run env:setup` が、なければランダムな 64 文字を作って書き込む（Docker の起動時にも自動で実行される）。32 文字未満・未設定なら backend は起動しない
 
 ## 開発コマンド
 
@@ -104,8 +107,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 ## ベースコードの既知の問題（直したら一覧から消す）
 
-- `routes/users/users.router.ts`：ユーザー登録が GET の空の枠（パスワードが URL に乗るので POST /users にする）
-- ログイン状態が React の Context にしかないため、ページを再読み込みするとログアウトする
+- ユーザー登録が未実装（ベースの GET の空の枠は消した。作るなら POST /users にする）
 - パスワードがソルトなしの SHA-256（bcrypt にすると改善になる）
 - サインインで、パスワードのハッシュを条件に DB を検索している（`UserService.searchUser`）。bcrypt では毎回ハッシュが変わるので、email で 1 人を探してからパスワードを照合する形にする（bcrypt 化と一緒に直す）
 
@@ -148,3 +150,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-03：計画を作成。コンテナの Node を 24.2.0 にそろえ、ブランチと PR の流れをルール化。Mac と Windows のどちらでも動く手順を整備（Windows は WSL 2・Docker Desktop・mise）。backend を TypeScript 化（PR #2、マージ済み）。今後の方針：ORM は Prisma、API の入出力は zod（`schemas/` に置き、OpenAPI と HTML ドキュメントを生成）、生の SQL は書かない。CI（GitHub Actions：Lint・型チェック・ビルド）を追加（PR #3、マージ済み）
 - 2026-12-04：ORM を Sequelize から Prisma 7 に移行（PR #4、マージ済み）。`init.sql` をやめ、`schema.prisma`・マイグレーション・seed に一元化。API の土台を追加（PR #5、マージ済み）：zod のスキーマ、`createApiRouter` / `handle()`、共通のエラー処理、Swagger UI、OpenAPI からフロントの型を生成。サインイン失敗は 401 に。テレメトリー（Redocly・Scarf）を止める方針に。pgAdmin に接続先を自動で登録（PR #6、マージ済み）。JWT の secret を環境変数へ（PR #7、マージ済み。`npm run env:setup` で自動生成、`jsonwebtoken` 9 系へ）。使っていないパッケージを削除（PR #8、マージ済み）。メモの API（一覧・取得・作成・更新・削除）を追加（PR #9、マージ済み）。一覧のレスポンスを `{ items: [...] }` に（PR #10、マージ済み）。一覧は今は更新日時の新しい順だが、Notion 風（サイドバー＋自動保存）にするときは、自動保存のたびに並びが動かないよう、`articles` に `position` 列を足してドラッグで並べ替えられるようにする（決定済み）
 - 2026-12-05：画面の仕様書を `docs/screens/` に書く（`docs/screens`）。まずシンプル版（一覧ページと、追加・編集ページを分ける）で書き、画面を作る。Notion 風にするときに仕様書も直す。ログインの持ち方を決定：トークンは Express が httpOnly の Cookie で発行する（`feat/cookie-auth`）。CORS は `FRONTEND_ORIGIN`（初期値 `http://localhost:3000`）＋ `credentials: true`。再読み込みしたら、ブラウザから `GET /users/me` を 1 回呼んでログイン状態を戻す。`POST /auth/signout` で Cookie を消す。有効期限は 1 時間で、ログインが必要な API を呼ぶたびに `handle()` が発行し直す（スライディング）。Next.js のサーバーでの検証やリフレッシュトークンは改善点として docs に書く。順番は cookie-auth → メモの画面 → README などの提出物
+- 2026-12-05（続き）：画面の仕様書をマージ（PR #11）。ログインを httpOnly の Cookie に変更（`feat/cookie-auth`）：サインインで Cookie を発行、`authenticate` が検証して期限を延ばす、`POST /auth/signout`・`GET /users/me` を追加、フロントは `apiFetch()` と `/users/me` でログイン状態を戻す。curl とブラウザで確認済み（再読み込みしてもログインが続く、`document.cookie` にトークンが出ない、他人のメモは 404）。テストの方針を決定：単体テスト（vitest。`AuthService` と zod のスキーマ）と E2E（Playwright。画面の流れ＋ `page.request` で他人のメモは 404）。supertest は使わない。順番は cookie-auth → メモの画面 → テスト → README などの提出物

@@ -1,4 +1,5 @@
 import { z } from '../openapi/zod.js';
+import { User } from './user.schema.js';
 
 // POST /auth/signin の入力
 export const SigninBody = z
@@ -8,10 +9,13 @@ export const SigninBody = z
   })
   .openapi('SigninBody');
 
-// POST /auth/signin の出力
-export const SigninResponse = z
+// POST /auth/signin の出力（ログインしたユーザー）
+// トークンは本文には入れず、httpOnly の Cookie で返す（本文に入れると JavaScript から読めてしまうため）
+export const SigninResponse = User.openapi('SigninResponse');
+
+// POST /auth/signout の出力
+export const SignoutResponse = z
   .object({
-    email: z.email().openapi({ example: 'sample@test.com' }),
-    token: z.string().openapi({ description: '認証が必要な API の Authorization ヘッダーに入れるトークン（有効期限 10 分）' }),
+    message: z.string().openapi({ example: 'サインアウトしました' }),
   })
-  .openapi('SigninResponse');
+  .openapi('SignoutResponse');

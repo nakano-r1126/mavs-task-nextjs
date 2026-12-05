@@ -4,6 +4,7 @@ import { LoginRequest } from "@/app/types/Login/LoginReqest";
 import { LoginResponse } from "@/app/types/Login/LoginResponse";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { useRouter } from "next/navigation";
+import { apiFetch } from "@/app/lib/api";
 import styles from "./loginForm.module.css";
 
 export default function LoginForm() {
@@ -16,26 +17,20 @@ export default function LoginForm() {
 		reset,
 	} = useForm<LoginRequest>();
 	const onSubmit = handleSubmit(async (request: LoginRequest) => {
-		const response = await fetch(
-			`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/signin`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({
-					email: request.email,
-					password: request.password,
-				}),
-			},
-		);
+		const response = await apiFetch("/auth/signin", {
+			method: "POST",
+			body: JSON.stringify({
+				email: request.email,
+				password: request.password,
+			}),
+		});
 		// メールアドレス・パスワードが違うと 401、入力の形式が違うと 400 が返る
 		if (!response.ok) {
 			reset();
 			return;
 		}
+		// トークンは Cookie でブラウザに保存される。画面にはログインしたユーザーだけを持つ
 		const data: LoginResponse = await response.json();
-		// トークンの保持
 		setLoginData(data);
 		router.push("/");
 	});

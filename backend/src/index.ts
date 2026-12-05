@@ -2,6 +2,7 @@
 // docker-compose.yml の environment で渡した値（DATABASE_URL）は上書きしない
 import 'dotenv/config';
 import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -9,6 +10,7 @@ import swaggerUi from 'swagger-ui-express';
 import router from './routes/index.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import corsOptions from './config/cors-config.js';
 
 void (async () => {
   const app = express();
@@ -16,7 +18,10 @@ void (async () => {
   // middleware設定
   app.use(compression());
   app.use(helmet());
-  app.use(cors());
+  // フロント（FRONTEND_ORIGIN）からの、Cookie 付きのリクエストを受け付ける
+  app.use(cors(corsOptions));
+  // Cookie を読んで req.cookies に入れる（トークンは Cookie で受け取る）
+  app.use(cookieParser());
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
