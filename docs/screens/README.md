@@ -7,6 +7,7 @@
 | 画面 | URL | ログイン | 仕様書 |
 |---|---|---|---|
 | サインイン | `/signin` | 不要 | [signin.md](signin.md) |
+| ユーザー登録 | `/signup` | 不要 | [signup.md](signup.md) |
 | メモ一覧 | `/memos` | 必要 | [memo-list.md](memo-list.md) |
 | メモの追加 | `/memos/new` | 必要 | [memo-edit.md](memo-edit.md) |
 | メモの編集 | `/memos/[id]/edit` | 必要 | [memo-edit.md](memo-edit.md) |
@@ -21,6 +22,8 @@ flowchart LR
   top["/"] -->|未ログイン| signin["サインイン<br>/signin"]
   top -->|ログイン中| list["メモ一覧<br>/memos"]
   signin -->|成功| list
+  signin <-->|リンク| signup["ユーザー登録<br>/signup"]
+  signup -->|成功（そのままログイン）| list
   list -->|新規作成| new["メモの追加<br>/memos/new"]
   list -->|メモを押す| edit["メモの編集<br>/memos/[id]/edit"]
   new -->|保存・キャンセル| list

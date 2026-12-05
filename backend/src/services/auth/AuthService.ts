@@ -1,6 +1,9 @@
 import jwt from 'jsonwebtoken';
 import config from '../../config/jwt-config.js';
-import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
+
+// bcrypt の計算の重さ（2 の 10 乗回くり返す）。上げるほど総当たりに強いが、サインインも遅くなる
+const BCRYPT_COST = 10;
 
 // トークンから取り出す情報（誰のトークンか）
 // JWT には、ユーザー ID だけを標準の sub（subject）に入れる。email は変わりうるうえ、
@@ -12,13 +15,18 @@ export type TokenPayload = {
 // AuthServiceクラス
 class AuthService {
   /**
-   * パスワードをSHA-256でハッシュ化する
-   * @param params
+   * パスワードを bcrypt でハッシュにする（DB にはこの値を保存する）
+   * ユーザーごとにランダムなソルトが付くので、同じパスワードでも毎回違う値になる
    */
-  hashSha256(string: string): string {
-    const hash = crypto.createHash('sha256');
-    hash.update(string);
-    return hash.digest('hex');
+  hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, BCRYPT_COST);
+  }
+
+  /**
+   * 入力されたパスワードが、保存してあるハッシュと一致するかを確かめる
+   */
+  verifyPassword(password: string, hash: string): Promise<boolean> {
+    return bcrypt.compare(password, hash);
   }
 
   /**

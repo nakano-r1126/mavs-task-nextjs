@@ -27,14 +27,14 @@ route(
     tokenCookie: 'set',
   },
   async ({ body }, { tokenCookie }) => {
-    // メールアドレスとパスワードが一致するユーザーを探す
-    const users = await userService.searchUser('', '', body.email, body.password);
+    // メールアドレスでユーザーを探し、パスワードを照合する
+    const user = await userService.authenticate(body.email, body.password);
     // どちらが違うかは教えない（存在するメールアドレスを探られないようにするため）
-    if (!users.length) throw new UnauthorizedException('メールアドレスまたはパスワードが違います');
+    if (!user) throw new UnauthorizedException('メールアドレスまたはパスワードが違います');
 
     // トークンには、見つかったユーザーの ID を入れる
-    tokenCookie.set(users[0].id);
-    return users[0];
+    tokenCookie.set(user.id);
+    return user;
   }
 );
 

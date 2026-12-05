@@ -135,6 +135,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ユーザーを登録する
+         * @description ユーザーを作り、そのままログインした状態にする（サインインと同じく、トークンを httpOnly の Cookie で発行する）。パスワードは bcrypt のハッシュにして保存する。メールアドレスが登録済みなら 409
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateUserBody"];
+                };
+            };
+            responses: {
+                /** @description 登録成功 */
+                201: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreateUserResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description すでに存在する */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -565,6 +637,28 @@ export interface components {
         SignoutResponse: {
             /** @example サインアウトしました */
             message: string;
+        };
+        CreateUserResponse: {
+            /** @example 1 */
+            id: number;
+            /** @example sample */
+            name: string;
+            /**
+             * Format: email
+             * @example sample@test.com
+             */
+            email: string;
+        };
+        CreateUserBody: {
+            /** @example sample */
+            name: string;
+            /**
+             * Format: email
+             * @example new@test.com
+             */
+            email: string;
+            /** @example password123 */
+            password: string;
         };
         UserResponse: {
             /** @example 1 */
