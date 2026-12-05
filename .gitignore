@@ -3,3 +3,6 @@
 
 # npm run docs:api で作る HTML の API ドキュメント（元の docs/api/openapi.json はコミットする）
 docs/api/index.html
+
+# curl で API を試すときに保存する Cookie（トークンが入るのでコミットしない）
+cookies.txt

@@ -89,10 +89,10 @@ cd ../frontend && npm run api:types  # src/app/types/api.d.ts を更新
 - 画面は `(default)/<画面名>/page.tsx`。`(default)/layout.tsx` 配下に置くと Header と LoginContext が使える
 - 部品は `components/<名前>/index.tsx` + `<名前>.module.css`
 - API の型は手で書かず、`types/api.d.ts` の `components["schemas"]["ArticleResponse"]` などを使う
-- API は `` fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/articles`, { headers: { Authorization: loginData.token } }) ``。トークンに `Bearer ` は付けない
+- API は `lib/api.ts` の `apiFetch("/articles")` で呼ぶ（`credentials: "include"` で Cookie のトークンが付く。フロントはトークンを持たない）
 - `response.ok` を確認してから中身を使う。エラーの本文は `{ message, issues? }`
 - フォームは `react-hook-form` を使う（`LoginForm` と同じ）
-- 未ログインのときはサインイン画面に誘導する。401 が返ったら（期限は 10 分）ログアウト扱いにする
+- 未ログインのときはサインイン画面に誘導する。401 が返ったら（1 時間操作しないと期限切れ）ログアウト扱いにする。ページを開いたときの確認（`/users/me`）が終わるまでは、`LoginContext` の `checking` が true なので判断しない
 
 ## 7. 確認
 
@@ -100,8 +100,9 @@ cd ../frontend && npm run api:types  # src/app/types/api.d.ts を更新
 - `docker compose up` で動かし、ブラウザで一通り操作して確認する
 - API だけを確かめるときは curl を使う：
   ```bash
-  TOKEN=$(curl -s -X POST localhost:3001/auth/signin -H 'Content-Type: application/json' -d '{"email":"sample@test.com","password":"password"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).token')
-  curl -s localhost:3001/articles -H "Authorization: $TOKEN"
+  # サインインして Cookie をファイルに保存し、以降はそれを付けて呼ぶ
+  curl -s -c cookies.txt -X POST localhost:3001/auth/signin -H 'Content-Type: application/json' -d '{"email":"sample@test.com","password":"password"}'
+  curl -s -b cookies.txt localhost:3001/articles
   ```
 - 他人のメモを ID 指定で取得・更新・削除すると 404 になることも確認する
 
