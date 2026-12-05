@@ -5,10 +5,10 @@ export const Article = z
   .object({
     id: z.number().int().openapi({ example: 1 }),
     // DB の列が VARCHAR(255) なので、255 文字まで
+    // 空でもよい（「新しいメモ」を押した瞬間に、タイトルなしでメモを作るため。画面では「無題」と表示する）
     title: z
-      .string('タイトルを入力してください')
+      .string('タイトルは文字列で入力してください')
       .trim()
-      .min(1, 'タイトルを入力してください')
       .max(255, 'タイトルは 255 文字以内で入力してください')
       .openapi({ example: '買い物リスト' }),
     // 本文は空でもよい
@@ -38,7 +38,7 @@ export const UpdateArticleBody = Article.pick({ title: true, content: true }).op
 // メモ 1 件の出力
 export const ArticleResponse = Article.openapi('ArticleResponse');
 
-// GET /articles の出力（更新日時の新しい順）
+// GET /articles の出力（作成日時の新しい順）
 // 一覧は配列をオブジェクトで包んで返す（あとで件数やページ分けの情報を足しても、items を読む側が壊れないように）
 export const ListArticlesResponse = z
   .object({

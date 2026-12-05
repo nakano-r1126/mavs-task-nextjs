@@ -43,12 +43,13 @@ class ArticleService {
   }
 
   /**
-   * 一覧（更新日時の新しい順。同じ日時なら新しく作ったほうが先）
+   * 一覧（作成日時の新しい順。新しく作ったメモが一番上に来る）
+   * 更新日時の順にしないのは、自動保存のたびに一覧の並びが動いてしまうため
    */
   async list(payload: TokenPayload | undefined): Promise<ArticleData[]> {
     const rows = await prisma.article.findMany({
       where: this.ownedBy(payload),
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     return rows.map(toArticleData);
   }

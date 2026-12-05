@@ -8,11 +8,7 @@ const dateTimeFormat = new Intl.DateTimeFormat("ja-JP", {
 	minute: "2-digit",
 });
 
-export const formatDateTime = (iso: string) =>
-	dateTimeFormat.format(new Date(iso));
+export const formatDateTime = (iso: string) => dateTimeFormat.format(new Date(iso));
 
-// 本文の 1 行目を、一覧に出す長さに切り詰める
-export const firstLine = (text: string, maxLength = 60) => {
-	const line = text.split("\n")[0] ?? "";
-	return line.length > maxLength ? `${line.slice(0, maxLength)}…` : line;
-};
+// メモのタイトル。空なら「無題」と表示する（タイトルは空でも保存できる）
+export const titleOf = (memo: { title: string }) => memo.title || "無題";

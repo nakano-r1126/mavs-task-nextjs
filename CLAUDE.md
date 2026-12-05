@@ -26,7 +26,7 @@
 ## 構成
 
 ```
-frontend/   Next.js 14 (App Router, TypeScript, react-hook-form)  → http://localhost:3000
+frontend/   Next.js 14 (App Router, TypeScript, react-hook-form, Tailwind CSS v4 + shadcn/ui)  → http://localhost:3000
 backend/    Express 4 + Prisma 7 (TypeScript, ESM)                → http://localhost:3001
             開発時は nodemon + tsx で src/index.ts を直接実行。npm run build で dist/ に出力
             起動時に Prisma のマイグレーションと seed（テストユーザー）を自動で流す
@@ -63,9 +63,9 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 
 ### DB（`backend/prisma/schema.prisma`）
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（bcrypt のハッシュ。`AuthService.hashPassword` / `verifyPassword`）, created_at, updated_at
-- `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, updated_at DESC)
+- `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, created_at DESC)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
-  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。更新日時の新しい順）、1 件 `GET /articles/:id`、作成 `POST /articles`（201）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
+  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
   - `ArticleService` は `authorId`（トークンのユーザー ID）で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
 - マイグレーションは `backend/prisma/migrations/`、テストユーザーは `backend/prisma/seed.ts`
@@ -120,7 +120,9 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 ## 守ること
 
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
-- 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + CSS Modules）
+- 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
+- フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。shadcn/ui の最新版は React 19 向けなので、React 18 では ref が渡らない部品がある。`ref` を受け取る必要がある部品（`Button`・`Input`・`AlertDialogOverlay` など。react-hook-form の `register` や Radix の `asChild`・Portal が ref を使う）は `React.forwardRef` に直す。ブラウザのコンソールに「Function components cannot be given refs」が出たら、その部品を直す
+- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
@@ -160,3 +162,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05（続き 2）：Cookie 認証をマージ（PR #12）。メモの画面を作成（`feat/memo-screens`）：トップ（ログイン状態で振り分け）、一覧（削除）、追加・編集（同じ `MemoForm`）、サインイン画面の手直し。共通の `useApi`（401 ならサインイン画面の `?expired=1` へ）と `useRequireLogin`（未ログインならサインイン画面へ）。ブラウザで確認済み。Windows で新しいページが 404 になったので、frontend に `WATCHPACK_POLLING=true` を追加。**これで必須の要件は完了**。次はテスト（vitest・Playwright）→ README などの提出物
 - 2026-12-05（続き 3）：メモの画面をマージ（PR #13）。backend のテストを追加（`test/unit`）：vitest の単体テスト（`AuthService`・入力のバリデーション）と、supertest の API テスト（認証・Cookie・CORS・ステータス・本文の形。サービスはモック）。他人のメモに触れないことだけは例外として、Prisma をモックにした `ArticleService` の単体テストも書いた（curl で sample の Cookie から other のメモを DELETE・PUT・GET しても 404 で、メモが残ることも確認済み）。計 91 件、CI でも実行。テストのために Express の組み立てを `src/app.ts` の `createApp()` に分けた。次は E2E（Playwright）
 - 2026-12-05（続き 4）：テストをマージ（PR #14）。画面を Tailwind ＋ shadcn/ui で Notion 風（サイドバー＋自動保存）に作り直すことを決定。その前にユーザー登録を作成（`feat/signup`）：`POST /users`（201・Cookie を発行してそのままログイン・登録済みは 409）、画面 `/signup`（確認用パスワードは画面だけ）、パスワードを bcrypt（`bcryptjs`。ネイティブのビルドが要らない）に変更、サインインは email で探して照合する形に。seed は起動のたびにテストユーザーのパスワードを bcrypt のハッシュに置き換えるので、DB を作り直さなくてよい（API の `node_modules` のボリュームは作り直す）。curl とブラウザで確認済み。テストは計 110 件。次は Notion 風の画面（仕様書 → Tailwind・shadcn/ui の導入 → 作り直し）→ 提出物
+- 2026-12-05（続き 5）：ユーザー登録をマージ（PR #15）。画面を Notion 風に作り直し（`feat/notion-ui`）：Tailwind CSS v4 ＋ shadcn/ui（Radix）を導入（テレメトリーなしを確認。React 18 なので `Button`・`Input`・`AlertDialogOverlay` を forwardRef に直した。フォントは Web フォントを読まず OS の日本語フォント）。メモは `/memos`・`/memos/[id]` の 1 画面（左にサイドバー、右にエディター、0.8 秒のデバウンスで自動保存、削除は確認ダイアログ＋トースト、ユーザーのメニューにログアウト）。API はタイトルを空でもよくし、一覧を作成日時の新しい順に（インデックスもマイグレーションで変更）。ドラッグでの並べ替え（`position` 列）は改善点に回した。サインイン・登録画面も shadcn/ui のカードに。CSS Modules・Header・MemoList・MemoForm は削除。frontend の `node_modules` のボリュームは作り直す。ブラウザで確認済み。次は提出物（README、ER 図・構成図、テスト方針、改善点）

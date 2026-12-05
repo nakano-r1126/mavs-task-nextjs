@@ -1,9 +1,20 @@
 "use client";
-import MemoList from "../../components/MemoList";
-import { useRequireLogin } from "../../hooks/useRequireLogin";
+import { NotebookPenIcon, PlusIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useCreateMemo } from "@/app/hooks/useCreateMemo";
 
+// メモを選んでいないとき（/memos）に、エディターの場所に出す
 export default function Memos() {
-	const ready = useRequireLogin();
-	if (!ready) return <p>読み込み中…</p>;
-	return <MemoList />;
+	const { create, creating } = useCreateMemo();
+
+	return (
+		<div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+			<NotebookPenIcon className="size-10 text-muted-foreground/60" />
+			<p className="text-sm text-muted-foreground">メモを選ぶか、新しいメモを作りましょう</p>
+			<Button onClick={create} disabled={creating}>
+				<PlusIcon />
+				新しいメモ
+			</Button>
+		</div>
+	);
 }

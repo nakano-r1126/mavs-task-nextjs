@@ -1,0 +1,28 @@
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { errorMessage, useMemos } from "@/app/contexts/memos";
+
+/**
+ * 「新しいメモ」ボタンの動き：メモを作って、すぐに開く
+ * サイドバーと、メモを選んでいないときの画面の両方で使う
+ */
+export const useCreateMemo = () => {
+	const router = useRouter();
+	const { createMemo } = useMemos();
+	// 作っている間はボタンを押せなくする（二重に作らないため）
+	const [creating, setCreating] = useState(false);
+
+	const create = async () => {
+		setCreating(true);
+		const memo = await createMemo().catch(() => undefined);
+		setCreating(false);
+		if (!memo) {
+			toast.error(errorMessage);
+			return;
+		}
+		router.push(`/memos/${memo.id}`);
+	};
+
+	return { create, creating };
+};

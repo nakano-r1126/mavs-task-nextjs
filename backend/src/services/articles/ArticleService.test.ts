@@ -33,14 +33,14 @@ beforeEach(() => {
 });
 
 describe('一覧（list）', () => {
-  it('トークンのユーザーのメモだけを、更新日時の新しい順に取る', async () => {
+  it('トークンのユーザーのメモだけを、作成日時の新しい順に取る', async () => {
     article.findMany.mockResolvedValue([row]);
 
     await service.list(sample);
 
     expect(article.findMany).toHaveBeenCalledWith({
       where: { authorId: 1 },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   });
 
