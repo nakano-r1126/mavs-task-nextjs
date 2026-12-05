@@ -88,7 +88,7 @@ docker compose up --build
   - 5432：別プロジェクトの postgres コンテナが多い（`docker ps` で確認）
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
 - **テーブルがない・テストユーザーでログインできない**：テーブルとテストユーザーは、backend の起動時に Prisma（`npm run db:setup`：マイグレーションの適用と seed）が作る。`docker logs mavs-task-api` でエラーを確認する。DB を作り直すときは `docker compose down -v` のあと `docker compose up --build`（DB のデータが消えるので、先にユーザーに確認する）
-- **フロントの変更が反映されない**：`CHOKIDAR_USEPOLLING=true` が設定済み。それでもだめなら `docker compose restart mavs-task`
+- **フロントの変更が反映されない・新しく足したページが 404 になる**：`CHOKIDAR_USEPOLLING=true` と `WATCHPACK_POLLING=true` が設定済み（docker-compose.yml を変えたら `docker compose up -d mavs-task` で作り直す）。それでもだめなら `docker compose restart mavs-task`
 - **backend のパッケージを足したのにコンテナで見つからない**：`node_modules` は名前付きボリュームに残る。`docker compose rm -sf mavs-task-api`、`docker volume rm mavs-task-nextjs_mavs-task-api-molules`、`docker compose up -d --build mavs-task-api` の順で作り直す（DB には影響しない）
 
 ## Windows の注意
@@ -99,7 +99,7 @@ docker compose up --build
   ```powershell
   $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
   ```
-- Windows のフォルダをコンテナに共有すると、ファイル変更の通知が届かない。frontend と backend は `CHOKIDAR_USEPOLLING=true` でポーリングにして対処済み
+- Windows のフォルダをコンテナに共有すると、ファイル変更の通知が届かない。frontend と backend は `CHOKIDAR_USEPOLLING=true`（frontend は Next.js 14 が Watchpack で監視するので `WATCHPACK_POLLING=true` も）でポーリングにして対処済み
 - このアプリ内のターミナルは管理者権限ではない。`dism` など管理者が要るコマンドは、ユーザーに「管理者として実行」した PowerShell で実行してもらう
 
 ## 最後に
