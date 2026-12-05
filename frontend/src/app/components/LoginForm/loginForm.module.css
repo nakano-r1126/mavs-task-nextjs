@@ -1,4 +1,44 @@
+.loginForm {
+	max-width: 400px;
+	margin: 48px auto;
+	padding: 0 16px;
+}
+.loginForm_heading {
+	margin-bottom: 16px;
+}
+.loginForm_label {
+	display: block;
+	margin: 16px 0 4px;
+	font-weight: bold;
+}
 .loginForm_input {
 	display: block;
-	margin-bottom: 8px;
+	width: 100%;
+	padding: 8px;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	font: inherit;
+}
+.loginForm_fieldError,
+.loginForm_error {
+	margin-top: 4px;
+	color: #dc2626;
+}
+.loginForm_error {
+	margin-top: 16px;
+}
+.loginForm_button {
+	width: 100%;
+	margin-top: 24px;
+	padding: 10px;
+	border: none;
+	border-radius: 6px;
+	background-color: #2563eb;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+.loginForm_button:disabled {
+	opacity: 0.6;
+	cursor: default;
 }
