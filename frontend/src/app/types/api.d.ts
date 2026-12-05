@@ -284,7 +284,7 @@ export interface paths {
         };
         /**
          * 自分のメモの一覧を取得する
-         * @description 更新日時の新しい順に返す
+         * @description 作成日時の新しい順に返す（更新日時の順だと、自動保存のたびに並びが動くため）
          */
         get: {
             parameters: {

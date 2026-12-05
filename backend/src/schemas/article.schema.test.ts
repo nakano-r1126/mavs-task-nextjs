@@ -27,10 +27,8 @@ describe('メモの作成・更新の入力のバリデーション（CreateArti
     it.each([
       { label: '空', title: '' },
       { label: '空白だけ', title: '   ' },
-    ])('タイトルが「$label」ならエラー（タイトルを入力してください）', ({ title }) => {
-      const result = schema.safeParse({ title, content: '' });
-      expect(result.success).toBe(false);
-      expect(result.error?.issues[0]?.message).toBe('タイトルを入力してください');
+    ])('タイトルが「$label」でも通り、空の文字列になる（画面では「無題」と表示する）', ({ title }) => {
+      expect(schema.parse({ title, content: '' }).title).toBe('');
     });
 
     it('タイトルは 255 文字まで通り、256 文字ならエラー', () => {

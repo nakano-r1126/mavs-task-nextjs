@@ -36,7 +36,8 @@ model Article {
   // ユーザーを消すと、そのユーザーのメモも消える
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  // 「自分のメモを更新日の新しい順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
-  @@index([authorId, updatedAt(sort: Desc)])
+  // 「自分のメモを作成日の新しい順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
+  // （更新日の順だと、自動保存のたびに一覧の並びが動くので、作成日の順にした）
+  @@index([authorId, createdAt(sort: Desc)])
   @@map("articles")
 }

@@ -138,11 +138,23 @@ describe('POST /articles', () => {
     expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: 'a', content: '' });
   });
 
-  it('タイトルが空なら 400 と issues を返し、サービスを呼ばない', async () => {
+  it('タイトルが空でも作れる（「新しいメモ」を押した瞬間に作るため）', async () => {
+    articleService.create.mockResolvedValue({ ...memo, title: '' });
+
     const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: '' });
 
+    expect(response.status).toBe(201);
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '' });
+  });
+
+  it('タイトルが 255 文字を超えたら 400 と issues を返し、サービスを呼ばない', async () => {
+    const response = await request(app)
+      .post('/articles')
+      .set('Cookie', cookie)
+      .send({ title: 'あ'.repeat(256), content: '' });
+
     expect(response.status).toBe(400);
-    expect(response.body.issues).toEqual([{ path: 'body.title', message: 'タイトルを入力してください' }]);
+    expect(response.body.issues).toEqual([{ path: 'body.title', message: 'タイトルは 255 文字以内で入力してください' }]);
     expect(articleService.create).not.toHaveBeenCalled();
   });
 });
