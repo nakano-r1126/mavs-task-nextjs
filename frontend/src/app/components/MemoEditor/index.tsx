@@ -1,11 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useApi } from "@/app/hooks/useApi";
 import { type SaveStatus, useAutoSave } from "@/app/hooks/useAutoSave";
 import { formatDateTime } from "@/app/lib/format";
 import type { Article, ArticleInput } from "@/app/types/Article";
 import { useMemos } from "@/app/contexts/memos";
+
+// 本文のブロックエディターは、ブラウザでしか動かないので、サーバーでは描かない
+const MemoContentEditor = dynamic(() => import("@/app/components/MemoContentEditor"), { ssr: false });
 
 // 右上に出す、保存の状態
 const SaveIndicator = ({ status, updatedAt }: { status: SaveStatus; updatedAt: string }) => {
@@ -46,6 +50,8 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 	const [title, setTitle] = useState(memo.title);
 	const [content, setContent] = useState(memo.content);
 	const [updatedAt, setUpdatedAt] = useState(memo.updatedAt);
+	// 本文のエディターにフォーカスする関数（エディターが読み込まれると入る）
+	const focusContent = useRef<(() => void) | null>(null);
 
 	// タイトルと本文をまとめて置き換える（PUT）。返ってきた更新日時を一覧にも反映する
 	const { status, schedule } = useAutoSave(async (input: ArticleInput) => {
@@ -73,7 +79,7 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 				<SaveIndicator status={status} updatedAt={updatedAt} />
 			</div>
 
-			<div className="mx-auto w-full max-w-3xl flex-1 px-6 pb-24 pt-8 sm:px-12">
+			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 pt-8 sm:px-12">
 				{/* DB の列が 255 文字までなので、それ以上は打てないようにする（API でも同じルールで確かめる） */}
 				<input
 					aria-label="タイトル"
@@ -87,20 +93,19 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 						// Enter で本文へ移る（Notion と同じ）
 						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
 							event.preventDefault();
-							document.getElementById("memo-content")?.focus();
+							focusContent.current?.();
 						}
 					}}
 					className="w-full bg-transparent text-4xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/50"
 				/>
-				{/* field-sizing-content で、内容に合わせて高さが伸びる */}
-				<textarea
-					id="memo-content"
-					aria-label="本文"
-					value={content}
-					placeholder="本文を入力"
-					onChange={(event) => change({ title, content: event.target.value })}
-					className="mt-6 min-h-[50vh] w-full resize-none bg-transparent text-base leading-7 outline-none field-sizing-content placeholder:text-muted-foreground/50"
-				/>
+				{/* 本文はブロックで書く（見出し・箇条書き・チェックリストなど）。保存はマークダウンの文字列 */}
+				<div className="-mx-[54px] mt-6 flex flex-1 flex-col">
+					<MemoContentEditor
+						markdown={memo.content}
+						onChange={(next) => change({ title, content: next })}
+						focusRef={focusContent}
+					/>
+				</div>
 			</div>
 		</div>
 	);

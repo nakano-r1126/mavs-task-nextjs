@@ -7,8 +7,8 @@
 
 ### 必須
 - [x] ログイン（メールアドレス・パスワード）… ベースで実装済み
-- [ ] メモ一覧：ログイン中のユーザーのメモだけを表示する。削除ボタンで一覧から削除できる
-- [ ] メモの追加・編集：入力項目はタイトルと本文
+- [x] メモ一覧：ログイン中のユーザーのメモだけを表示する。削除ボタンで一覧から削除できる … 画面は `/memos`（サイドバー）
+- [x] メモの追加・編集：入力項目はタイトルと本文 … 画面は `/memos/[id]`（自動保存）
 
 ### 任意
 - [x] ユーザー登録（ユーザー名・メールアドレス・パスワード）… `POST /users`、画面は `/signup`
@@ -163,3 +163,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05（続き 3）：メモの画面をマージ（PR #13）。backend のテストを追加（`test/unit`）：vitest の単体テスト（`AuthService`・入力のバリデーション）と、supertest の API テスト（認証・Cookie・CORS・ステータス・本文の形。サービスはモック）。他人のメモに触れないことだけは例外として、Prisma をモックにした `ArticleService` の単体テストも書いた（curl で sample の Cookie から other のメモを DELETE・PUT・GET しても 404 で、メモが残ることも確認済み）。計 91 件、CI でも実行。テストのために Express の組み立てを `src/app.ts` の `createApp()` に分けた。次は E2E（Playwright）
 - 2026-12-05（続き 4）：テストをマージ（PR #14）。画面を Tailwind ＋ shadcn/ui で Notion 風（サイドバー＋自動保存）に作り直すことを決定。その前にユーザー登録を作成（`feat/signup`）：`POST /users`（201・Cookie を発行してそのままログイン・登録済みは 409）、画面 `/signup`（確認用パスワードは画面だけ）、パスワードを bcrypt（`bcryptjs`。ネイティブのビルドが要らない）に変更、サインインは email で探して照合する形に。seed は起動のたびにテストユーザーのパスワードを bcrypt のハッシュに置き換えるので、DB を作り直さなくてよい（API の `node_modules` のボリュームは作り直す）。curl とブラウザで確認済み。テストは計 110 件。次は Notion 風の画面（仕様書 → Tailwind・shadcn/ui の導入 → 作り直し）→ 提出物
 - 2026-12-05（続き 5）：ユーザー登録をマージ（PR #15）。画面を Notion 風に作り直し（`feat/notion-ui`）：Tailwind CSS v4 ＋ shadcn/ui（Radix）を導入（テレメトリーなしを確認。React 18 なので `Button`・`Input`・`AlertDialogOverlay` を forwardRef に直した。フォントは Web フォントを読まず OS の日本語フォント）。メモは `/memos`・`/memos/[id]` の 1 画面（左にサイドバー、右にエディター、0.8 秒のデバウンスで自動保存、削除は確認ダイアログ＋トースト、ユーザーのメニューにログアウト）。API はタイトルを空でもよくし、一覧を作成日時の新しい順に（インデックスもマイグレーションで変更）。ドラッグでの並べ替え（`position` 列）は改善点に回した。サインイン・登録画面も shadcn/ui のカードに。CSS Modules・Header・MemoList・MemoForm は削除。frontend の `node_modules` のボリュームは作り直す。ブラウザで確認済み。次は提出物（README、ER 図・構成図、テスト方針、改善点）
+- 2026-12-07：別の PC で再開（`node_modules` のボリュームを作り直し、必須・任意の要件がブラウザで動くことを確認）。発表は 2026-12-09。今日の予定：午前はブロックのエディターとマークダウン（`feat/block-editor`。BlockNote、保存はマークダウンの文字列で `content` 列に入れ、API・DB は変えない）、午後は提出物（README の書き直し、ER 図・構成図、テスト方針、改善点）。README には、課題の構成（ルーター・サービス・モデル）とこのリポジトリの場所の対応を載せる（モデルは Prisma に移したので `prisma/schema.prisma`）。明日は発表の準備と予備
