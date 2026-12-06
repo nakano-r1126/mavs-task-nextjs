@@ -12,7 +12,9 @@ export const Article = z
       .max(255, 'タイトルは 255 文字以内で入力してください')
       .openapi({ example: '買い物リスト' }),
     // 本文は空でもよい
-    content: z.string('本文は文字列で入力してください').openapi({ example: '牛乳、卵、パン' }),
+    content: z
+      .string('本文は文字列で入力してください')
+      .openapi({ description: '本文（マークダウン。画面のブロックのエディターが書き出す）', example: '# 買い物\n\n* [ ] 牛乳\n* [x] 卵' }),
     createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
     updatedAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
   })

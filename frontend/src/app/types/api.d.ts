@@ -679,7 +679,13 @@ export interface components {
             id: number;
             /** @example 買い物リスト */
             title: string;
-            /** @example 牛乳、卵、パン */
+            /**
+             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
+             * @example # 買い物
+             *
+             *     * [ ] 牛乳
+             *     * [x] 卵
+             */
             content: string;
             /**
              * Format: date-time
@@ -695,13 +701,25 @@ export interface components {
         CreateArticleBody: {
             /** @example 買い物リスト */
             title: string;
-            /** @example 牛乳、卵、パン */
+            /**
+             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
+             * @example # 買い物
+             *
+             *     * [ ] 牛乳
+             *     * [x] 卵
+             */
             content: string;
         };
         UpdateArticleBody: {
             /** @example 買い物リスト */
             title: string;
-            /** @example 牛乳、卵、パン */
+            /**
+             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
+             * @example # 買い物
+             *
+             *     * [ ] 牛乳
+             *     * [x] 卵
+             */
             content: string;
         };
     };

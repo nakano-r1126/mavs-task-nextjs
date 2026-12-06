@@ -223,7 +223,8 @@
           },
           "content": {
             "type": "string",
-            "example": "牛乳、卵、パン"
+            "description": "本文（マークダウン。画面のブロックのエディターが書き出す）",
+            "example": "# 買い物\n\n* [ ] 牛乳\n* [x] 卵"
           },
           "createdAt": {
             "type": "string",
@@ -254,7 +255,8 @@
           },
           "content": {
             "type": "string",
-            "example": "牛乳、卵、パン"
+            "description": "本文（マークダウン。画面のブロックのエディターが書き出す）",
+            "example": "# 買い物\n\n* [ ] 牛乳\n* [x] 卵"
           }
         },
         "required": [
@@ -272,7 +274,8 @@
           },
           "content": {
             "type": "string",
-            "example": "牛乳、卵、パン"
+            "description": "本文（マークダウン。画面のブロックのエディターが書き出す）",
+            "example": "# 買い物\n\n* [ ] 牛乳\n* [x] 卵"
           }
         },
         "required": [
