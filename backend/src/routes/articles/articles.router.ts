@@ -4,6 +4,7 @@ import {
   ArticleResponse,
   CreateArticleBody,
   ListArticlesResponse,
+  ReorderArticlesBody,
   UpdateArticleBody,
 } from '../../schemas/article.schema.js';
 import ArticleService from '../../services/articles/ArticleService.js';
@@ -23,7 +24,7 @@ route(
     method: 'get',
     path: '/',
     summary: '自分のメモの一覧を取得する',
-    description: '作成日時の新しい順に返す（更新日時の順だと、自動保存のたびに並びが動くため）',
+    description: 'サイドバーの並び順で返す。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）',
     auth: true,
     request: {},
     response: ListArticlesResponse,
@@ -63,6 +64,26 @@ route(
     responseDescription: '作成したメモ',
   },
   async ({ body }, { jwtPayload }) => articleService.create(jwtPayload, body)
+);
+
+/**
+ * 並べ替え
+ * PUT /articles/:id より先に登録する（後にすると、"order" が :id として扱われて 400 になる）
+ */
+route(
+  {
+    method: 'put',
+    path: '/order',
+    summary: '自分のメモを並べ替える',
+    description:
+      '自分のメモの ID を、上から順にすべて送る。送った ID が自分のメモと一致しない（一部だけ・他人のメモ・一覧が古い）ときは 409 で、何も変えない',
+    auth: true,
+    request: { body: ReorderArticlesBody },
+    response: ListArticlesResponse,
+    responseDescription: '並べ替えたあとの一覧',
+    errors: [409],
+  },
+  async ({ body }, { jwtPayload }) => ({ items: await articleService.reorder(jwtPayload, body) })
 );
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ArticleParams, CreateArticleBody, UpdateArticleBody } from './article.schema.js';
+import { ArticleParams, CreateArticleBody, ReorderArticlesBody, UpdateArticleBody } from './article.schema.js';
 
 // メモの入力のバリデーション（ルールの細部）。API がこのスキーマを使っているか・出力の形は、API テストで確かめる
 
@@ -57,5 +57,38 @@ describe('URL の /:id のバリデーション（ArticleParams）', () => {
 
   it.each([['abc'], ['0'], ['-1'], ['1.5'], ['']])('"%s" はエラー', (id) => {
     expect(ArticleParams.safeParse({ id }).success).toBe(false);
+  });
+});
+
+describe('並べ替えの入力のバリデーション（ReorderArticlesBody）', () => {
+  it('ID の配列なら通る（空でもよい：メモが 1 件もないとき）', () => {
+    expect(ReorderArticlesBody.parse({ ids: [3, 1, 2] })).toEqual({ ids: [3, 1, 2] });
+    expect(ReorderArticlesBody.parse({ ids: [] })).toEqual({ ids: [] });
+  });
+
+  it('同じ ID が 2 回入っていたらエラー', () => {
+    const result = ReorderArticlesBody.safeParse({ ids: [1, 2, 1] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe('同じメモの ID が 2 回以上入っています');
+  });
+
+  it.each([
+    { label: '0', ids: [0] },
+    { label: '負の数', ids: [-1] },
+    { label: '小数', ids: [1.5] },
+    { label: '文字列', ids: ['1'] },
+  ])('ID が $label ならエラー', ({ ids }) => {
+    expect(ReorderArticlesBody.safeParse({ ids }).success).toBe(false);
+  });
+
+  it('ids がない・配列でないならエラー', () => {
+    expect(ReorderArticlesBody.safeParse({}).success).toBe(false);
+    expect(ReorderArticlesBody.safeParse({ ids: 1 }).success).toBe(false);
+  });
+
+  it('1000 件までは通り、1001 件ならエラー', () => {
+    const ids = [...Array(1001).keys()].map((i) => i + 1);
+    expect(ReorderArticlesBody.safeParse({ ids: ids.slice(0, 1000) }).success).toBe(true);
+    expect(ReorderArticlesBody.safeParse({ ids }).success).toBe(false);
   });
 });
