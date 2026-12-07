@@ -113,7 +113,15 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	const focusEnd = (event: MouseEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
 		event.preventDefault();
-		const lastBlock = editor.document[editor.document.length - 1];
+		// 一番下のブロックへ置く。最後のブロックに中のブロックがあれば、その一番下までたどる
+		// （一番上の階層の最後のブロックに置くと、そこで Enter を押したときに、中のブロックが新しい行へ移ってしまう）
+		// 折りたたみ（トグル）の中には入らない（閉じていると見えないため。トグルの末尾で Enter を押すと、中はそのままで隣に新しい行ができる）
+		const isToggle = (block: (typeof editor.document)[number]) =>
+			block.type === "toggleListItem" || ("isToggleable" in block.props && block.props.isToggleable === true);
+		let lastBlock = editor.document[editor.document.length - 1];
+		while (lastBlock.children.length > 0 && !isToggle(lastBlock)) {
+			lastBlock = lastBlock.children[lastBlock.children.length - 1];
+		}
 		editor.setTextCursorPosition(lastBlock, "end");
 		editor.focus();
 	};
