@@ -9,6 +9,7 @@
 | サインイン | `/signin` | 不要 | [signin.md](signin.md) |
 | ユーザー登録 | `/signup` | 不要 | [signup.md](signup.md) |
 | メモ（サイドバー＋エディター） | `/memos`、`/memos/[id]` | 必要 | [memos.md](memos.md) |
+| 設定 | `/settings` | 必要 | [settings.md](settings.md) |
 
 - トップ（`/`）は画面を持たない。ログイン中なら `/memos`、未ログインなら `/signin` に移動する
 - URL の「メモ」は `memos` にする（画面に出る言葉に合わせる）。API は `/articles`（ベースのテーブル名のまま）
@@ -25,6 +26,8 @@ flowchart LR
   memos -->|メモを押す・新しいメモ| memo["メモを開いた状態<br>/memos/[id]"]
   memo -->|別のメモを押す| memo
   memo -->|開いているメモを削除| memos
+  memos -->|ユーザーのメニュー →「設定」| settings["設定<br>/settings"]
+  settings -->|メモに戻る| memos
   memos -->|ログアウト| signin
   memo -->|ログアウト| signin
 ```
