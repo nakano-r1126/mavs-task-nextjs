@@ -26,7 +26,7 @@
 ## 構成
 
 ```
-frontend/   Next.js 14 (App Router, TypeScript, react-hook-form, Tailwind CSS v4 + shadcn/ui)  → http://localhost:3000
+frontend/   Next.js 15 + React 19 (App Router, TypeScript, react-hook-form, Tailwind CSS v4 + shadcn/ui)  → http://localhost:3000
 backend/    Express 4 + Prisma 7 (TypeScript, ESM)                → http://localhost:3001
             開発時は nodemon + tsx で src/index.ts を直接実行。npm run build で dist/ に出力
             起動時に Prisma のマイグレーションと seed（テストユーザー）を自動で流す
@@ -107,7 +107,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（起動時にマイグレーションと seed が流れる）
 - スキーマを変えたとき：`cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
 - Prisma は 7.10.1 に固定（npm の `latest` タグが 8 系の RC 版を指しているので、`@latest` で入れない）
-- frontend と backend はボリュームマウントされていて、変更はホットリロードされる（Windows でも動くよう、どちらも `CHOKIDAR_USEPOLLING=true` でポーリング。frontend は Next.js 14 が Watchpack で監視するので `WATCHPACK_POLLING=true` も必要で、ないと新しく足したページが 404 になる）
+- frontend と backend はボリュームマウントされていて、変更はホットリロードされる（Windows でも動くよう、どちらも `CHOKIDAR_USEPOLLING=true` でポーリング。frontend は Next.js が Watchpack で監視するので `WATCHPACK_POLLING=true` も必要で、ないと新しく足したページが 404 になる）
 - backend にパッケージを足したら、API の `node_modules` ボリュームを作り直す（手順は `/setup-dev-env` の「よくあるトラブル」）
 - Windows 固有の注意（WSL 2、PATH、管理者権限）は `/setup-dev-env` の「Windows の注意」
 - コンテナ内の Node も 24.2.0（`Dockerfile.dev`）。ホスト側は mise で同じ 24.2.0 にそろえる
@@ -121,7 +121,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
-- フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。shadcn/ui の最新版は React 19 向けなので、React 18 では ref が渡らない部品がある。`ref` を受け取る必要がある部品（`Button`・`Input`・`AlertDialogOverlay` など。react-hook-form の `register` や Radix の `asChild`・Portal が ref を使う）は `React.forwardRef` に直す。ブラウザのコンソールに「Function components cannot be given refs」が出たら、その部品を直す
+- フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。React 19 なので、shadcn/ui の部品はそのまま使える（`Button`・`Input`・`AlertDialogOverlay` は React 18 だったときに `React.forwardRef` に直したもので、React 19 でもそのまま動く）
 - フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
@@ -164,3 +164,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05（続き 4）：テストをマージ（PR #14）。画面を Tailwind ＋ shadcn/ui で Notion 風（サイドバー＋自動保存）に作り直すことを決定。その前にユーザー登録を作成（`feat/signup`）：`POST /users`（201・Cookie を発行してそのままログイン・登録済みは 409）、画面 `/signup`（確認用パスワードは画面だけ）、パスワードを bcrypt（`bcryptjs`。ネイティブのビルドが要らない）に変更、サインインは email で探して照合する形に。seed は起動のたびにテストユーザーのパスワードを bcrypt のハッシュに置き換えるので、DB を作り直さなくてよい（API の `node_modules` のボリュームは作り直す）。curl とブラウザで確認済み。テストは計 110 件。次は Notion 風の画面（仕様書 → Tailwind・shadcn/ui の導入 → 作り直し）→ 提出物
 - 2026-12-05（続き 5）：ユーザー登録をマージ（PR #15）。画面を Notion 風に作り直し（`feat/notion-ui`）：Tailwind CSS v4 ＋ shadcn/ui（Radix）を導入（テレメトリーなしを確認。React 18 なので `Button`・`Input`・`AlertDialogOverlay` を forwardRef に直した。フォントは Web フォントを読まず OS の日本語フォント）。メモは `/memos`・`/memos/[id]` の 1 画面（左にサイドバー、右にエディター、0.8 秒のデバウンスで自動保存、削除は確認ダイアログ＋トースト、ユーザーのメニューにログアウト）。API はタイトルを空でもよくし、一覧を作成日時の新しい順に（インデックスもマイグレーションで変更）。ドラッグでの並べ替え（`position` 列）は改善点に回した。サインイン・登録画面も shadcn/ui のカードに。CSS Modules・Header・MemoList・MemoForm は削除。frontend の `node_modules` のボリュームは作り直す。ブラウザで確認済み。次は提出物（README、ER 図・構成図、テスト方針、改善点）
 - 2026-12-07：別の PC で再開（`node_modules` のボリュームを作り直し、必須・任意の要件がブラウザで動くことを確認）。発表は 2026-12-09。今日の予定：午前はブロックのエディターとマークダウン（`feat/block-editor`。BlockNote、保存はマークダウンの文字列で `content` 列に入れ、API・DB は変えない）、午後は提出物（README の書き直し、ER 図・構成図、テスト方針、改善点）。README には、課題の構成（ルーター・サービス・モデル）とこのリポジトリの場所の対応を載せる（モデルは Prisma に移したので `prisma/schema.prisma`）。明日は発表の準備と予備
+- 2026-12-07（続き）：本文のエディター（BlockNote の shadcn 版）は React 19 向けで、React 18 ではブロックの取っ手のメニューが表示されなかった（2 回押すとブロックが消える）。Next.js 15・React 19 に上げて直した（`params`・`searchParams` が Promise になったので 2 つのページを直した）。frontend の `node_modules` のボリュームは作り直す

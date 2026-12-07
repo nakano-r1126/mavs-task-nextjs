@@ -1,5 +1,5 @@
 "use client";
-import { type MouseEvent, type MutableRefObject, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
 import {
 	BlockNoteEditor,
 	BlockNoteSchema,
@@ -12,11 +12,16 @@ import {
 	BasicTextStyleButton,
 	BlockTypeSelect,
 	CreateLinkButton,
+	DragHandleMenu,
 	FormattingToolbar,
 	FormattingToolbarController,
 	NestBlockButton,
+	RemoveBlockItem,
+	SideMenu,
+	SideMenuController,
 	SuggestionMenuController,
 	UnnestBlockButton,
+	blockTypeSelectItems,
 	getDefaultReactSlashMenuItems,
 	useCreateBlockNote,
 } from "@blocknote/react";
@@ -58,6 +63,13 @@ const hiddenSlashMenuItems = new Set([
 	ja.slash_menu.emoji.title,
 ]);
 
+// ブロックの取っ手（⠿）を押したときのメニュー。「色を変更」はマークダウンで表せないので外し、「削除」だけにする
+const MemoDragHandleMenu = () => (
+	<DragHandleMenu>
+		<RemoveBlockItem>{ja.drag_handle.delete_menuitem}</RemoveBlockItem>
+	</DragHandleMenu>
+);
+
 // マークダウンをブロックに変える専用のエディター（画面には出さない）
 // 開いたときの本文を、エディターを作る時点で入れるために使う（あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため）
 const parser = BlockNoteEditor.create({ schema });
@@ -74,7 +86,7 @@ type Props = {
 	// 本文が変わるたびに、マークダウンにして渡す
 	onChange: (markdown: string) => void;
 	// タイトルで Enter を押したときに本文へ移れるよう、フォーカスする関数を親に渡す
-	focusRef: MutableRefObject<(() => void) | null>;
+	focusRef: RefObject<(() => void) | null>;
 };
 
 /**
@@ -115,6 +127,8 @@ export default function MemoContentEditor({ markdown, onChange, focusRef }: Prop
 				slashMenu={false}
 				// 文字を選んだときのバーも、マークダウンで表せないもの（左右・中央揃え）を除いて自分で出す
 				formattingToolbar={false}
+				// ブロックの取っ手のメニューも、「色を変更」を除いて自分で出す
+				sideMenu={false}
 				theme="light"
 				onChange={() => {
 					const next = editor.blocksToMarkdownLossy(editor.document);
@@ -123,10 +137,14 @@ export default function MemoContentEditor({ markdown, onChange, focusRef }: Prop
 					onChange(next);
 				}}
 			>
+				<SideMenuController sideMenu={() => <SideMenu dragHandleMenu={MemoDragHandleMenu} />} />
 				<FormattingToolbarController
 					formattingToolbar={() => (
 						<FormattingToolbar>
-							<BlockTypeSelect />
+							{/* ブロックの種類の切り替えからも、折りたたみの見出しを外す（マークダウンでは表せない） */}
+							<BlockTypeSelect
+								items={blockTypeSelectItems(editor).filter((item) => item.props?.isToggleable !== true)}
+							/>
 							<BasicTextStyleButton basicTextStyle="bold" />
 							<BasicTextStyleButton basicTextStyle="italic" />
 							<BasicTextStyleButton basicTextStyle="strike" />
