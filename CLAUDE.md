@@ -35,7 +35,7 @@ pgadmin4    http://localhost（root@test.com / root）
 docs/api/   openapi.json（zod から生成した API 仕様。コミットする）
 ```
 
-- API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（git には入れない）
+- API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（git には入れない。表示に使う Redoc の本体も HTML に埋め込む（`--inlineBundle`）ので、ネットにつながっていなくても開ける）
 
 ### バックエンドの層（この順で処理が流れる）
 | 層 | 場所 | 役割 |
