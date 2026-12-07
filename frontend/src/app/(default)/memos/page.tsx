@@ -11,7 +11,7 @@ export default function Memos() {
 		<div className="flex h-full flex-col items-center justify-center gap-4 text-center">
 			<NotebookPenIcon className="size-10 text-muted-foreground/60" />
 			<p className="text-sm text-muted-foreground">メモを選ぶか、新しいメモを作りましょう</p>
-			<Button onClick={create} disabled={creating}>
+			<Button onClick={() => create()} disabled={creating}>
 				<PlusIcon />
 				新しいメモ
 			</Button>

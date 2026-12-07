@@ -1,22 +1,6 @@
 "use client";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import {
-	DndContext,
-	type DragEndEvent,
-	KeyboardSensor,
-	PointerSensor,
-	closestCenter,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import {
-	SortableContext,
-	arrayMove,
-	sortableKeyboardCoordinates,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
 import { ChevronsUpDownIcon, LogOutIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,103 +13,105 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
-import MemoListItem from "@/app/components/MemoListItem";
+import MemoTree from "@/app/components/MemoTree";
+import MoveMemoDialog from "@/app/components/MoveMemoDialog";
 import { errorMessage, useMemos } from "@/app/contexts/memos";
 import { useApi } from "@/app/hooks/useApi";
 import { useCreateMemo } from "@/app/hooks/useCreateMemo";
+import { useExpandedMemos } from "@/app/hooks/useExpandedMemos";
 import { useHoldSpaceToDrop } from "@/app/hooks/useHoldSpaceToDrop";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { apiFetch } from "@/app/lib/api";
 import { titleOf } from "@/app/lib/format";
+import { ancestorsOf, descendantIdsOf } from "@/app/lib/memoTree";
 import type { Article } from "@/app/types/Article";
 
-// 並べ替えの様子を、画面を読み上げるソフトに日本語で伝える（dnd-kit の初期値は英語）
-const dndAccessibility = {
-	screenReaderInstructions: {
-		draggable: "Space キーで持ち上げ、上下の矢印キーで動かし、Space キーで置きます。Esc キーで取り消します",
-	},
-	announcements: {
-		onDragStart: () => "メモを持ち上げました",
-		onDragOver: () => "メモを動かしています",
-		onDragEnd: () => "メモを置きました",
-		onDragCancel: () => "並べ替えを取り消しました",
-	},
-};
-
 /**
- * ドラッグして指を離したときに起きるクリックで、メモ（リンク）が開かないようにする
- * dnd-kit はドラッグ中のクリックを React に届けない（stopPropagation）が、リンクを開くというブラウザの標準の動きは止めない。
- * そこで、document より先にクリックを受け取る window で、次の 1 回のクリックの標準の動きを止める（preventDefault）
- * 離した場所が一覧の外などでクリックが起きなかったときは、次に押し始めたときに外す（普通のクリックまで止めないように）
- */
-const preventNextClick = () => {
-	const prevent = (event: MouseEvent) => {
-		event.preventDefault();
-		removeListeners();
-	};
-	const removeListeners = () => {
-		window.removeEventListener("click", prevent, true);
-		window.removeEventListener("pointerdown", removeListeners, true);
-	};
-	window.addEventListener("click", prevent, true);
-	window.addEventListener("pointerdown", removeListeners, true);
-};
-
-/**
- * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（削除ボタン付き。ドラッグで並べ替えられる）
+ * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
  */
 export default function Sidebar() {
 	const router = useRouter();
 	const params = useParams<{ id?: string }>();
 	const api = useApi();
 	const { loginData, setLoginData } = useLoginData();
-	const { memos, loadError, removeMemo, reorderMemos } = useMemos();
+	const { memos, loadError, removeMemo, reorderMemos, moveMemo } = useMemos();
 	const { create, creating } = useCreateMemo();
+	const { expanded, toggle, expand, collapse } = useExpandedMemos();
 	// キーボードで、Space を押したまま運んで離したら置けるようにする
 	const { listRef, setKeyboardDragging, isKeyboardDragging } = useHoldSpaceToDrop();
-
-	// ↑↓ で、前後のメモにフォーカスを移す（Enter で開く）。持ち上げている間の ↑↓ は、dnd-kit が「動かす」に使うので何もしない
-	const moveFocus = (event: KeyboardEvent<HTMLUListElement>) => {
-		if (isKeyboardDragging() || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
-		const links = [...(listRef.current?.querySelectorAll<HTMLAnchorElement>("li > a") ?? [])];
-		const current = links.findIndex((link) => link === document.activeElement);
-		if (current === -1) return;
-		const next = links[current + (event.key === "ArrowDown" ? 1 : -1)];
-		event.preventDefault(); // ページのスクロールを止める
-		next?.focus();
-	};
-	// 削除の確認ダイアログを出しているメモ
+	// 削除の確認ダイアログ・移動のダイアログを出しているメモ
 	const [deleting, setDeleting] = useState<Article | undefined>(undefined);
+	const [moving, setMoving] = useState<Article | undefined>(undefined);
 	const currentId = Number(params.id);
 
-	const sensors = useSensors(
-		// 5px 動かしてから、ドラッグを始める（ただのクリックでは、これまでどおりメモを開く）
-		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-			// 持ち上げるのは Space だけ（初期設定では Enter でも持ち上がるが、リンクの Enter は「メモを開く」のまま残す）
-			keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
-		}),
-	);
+	// 開いているメモの親・祖父母…を開く（URL を直接開いたときや、中にメモを作ったときに、サイドバーでも見えるように）
+	// 親の並びが変わったときだけ動かす（入力のたびに動かすと、閉じた親がすぐ開いてしまう）
+	const ancestorIds = memos ? ancestorsOf(memos, currentId).map((memo) => memo.id) : [];
+	const ancestorKey = ancestorIds.join(",");
+	useEffect(() => {
+		if (ancestorKey) expand(ancestorKey.split(",").map(Number));
+	}, [ancestorKey, expand]);
 
-	const handleDragEnd = ({ active, over }: DragEndEvent) => {
-		setKeyboardDragging(false);
-		if (!memos || !over || active.id === over.id) return;
-		const from = memos.findIndex((memo) => memo.id === active.id);
-		const to = memos.findIndex((memo) => memo.id === over.id);
-		reorderMemos(arrayMove(memos, from, to).map((memo) => memo.id));
+	/**
+	 * キーボードでの操作（持ち上げている間の ↑↓ は、dnd-kit が「動かす」に使うので何もしない）
+	 * - ↑↓：前後のメモへフォーカスを移す（Enter で開く）
+	 * - →：中のメモを開く ←：閉じる（閉じていれば、親のメモへフォーカスを移す）
+	 */
+	const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (isKeyboardDragging() || !memos) return;
+		const links = [...(listRef.current?.querySelectorAll<HTMLAnchorElement>("a[data-memo-id]") ?? [])];
+		const current = links.findIndex((link) => link === document.activeElement);
+		if (current === -1) return;
+		const memo = memos.find((item) => item.id === Number(links[current].dataset.memoId));
+		if (!memo) return;
+		const hasChildren = memos.some((item) => item.parentId === memo.id);
+
+		if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+			event.preventDefault(); // ページのスクロールを止める
+			links[current + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+		} else if (event.key === "ArrowRight" && hasChildren) {
+			event.preventDefault();
+			expand([memo.id]);
+		} else if (event.key === "ArrowLeft") {
+			event.preventDefault();
+			if (hasChildren && expanded.has(memo.id)) collapse(memo.id);
+			else links.find((link) => Number(link.dataset.memoId) === memo.parentId)?.focus();
+		}
+	};
+
+	// 「＋」：メモの中にメモを作って開く（中が見えるように、親を開いておく）
+	const createChild = (memo: Article) => {
+		expand([memo.id]);
+		create(memo.id);
+	};
+
+	// 「移動」：移動先の中の一番上に置く
+	const move = async (memo: Article, parentId: number | null) => {
+		setMoving(undefined);
+		if (!memos) return;
+		const parent = memos.find((item) => item.id === parentId);
+		if (!(await moveMemo(memo.id, parentId, 0))) return;
+		// 移動先が見えるように開く
+		if (parentId !== null) expand([...ancestorsOf(memos, parentId).map((item) => item.id), parentId]);
+		toast.success(
+			parent
+				? `「${titleOf(memo)}」を「${titleOf(parent)}」の中へ移動しました`
+				: `「${titleOf(memo)}」を一番上の階層へ移動しました`,
+		);
 	};
 
 	const remove = async (memo: Article) => {
 		setDeleting(undefined);
+		// 中のメモも消えるので、開いていたメモが中にあったかを、消す前に調べておく
+		const removed = memos ? descendantIdsOf(memos, memo.id).add(memo.id) : new Set([memo.id]);
 		try {
 			const response = await api(`/articles/${memo.id}`, { method: "DELETE" });
 			if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
 			// 404 はすでに消えているので、成功と同じく一覧から消す
 			if (!response.ok && response.status !== 404) throw new Error();
 			removeMemo(memo.id);
-			// 開いていたメモを消したら、何も開いていない状態に戻す
-			if (memo.id === currentId) router.push("/memos");
+			// 開いていたメモ（またはその親）を消したら、何も開いていない状態に戻す
+			if (removed.has(currentId)) router.push("/memos");
 			toast.success(`「${titleOf(memo)}」を削除しました`);
 		} catch {
 			toast.error(errorMessage);
@@ -169,7 +155,7 @@ export default function Sidebar() {
 				<Button
 					variant="ghost"
 					className="mt-1 w-full justify-start gap-2 px-2 text-muted-foreground"
-					onClick={create}
+					onClick={() => create()}
 					disabled={creating}
 				>
 					<PlusIcon />
@@ -187,42 +173,38 @@ export default function Sidebar() {
 				{memos?.length === 0 && <p className="px-2 text-sm text-muted-foreground">メモがありません</p>}
 
 				{memos && (
-					<DndContext
-						// サーバーで作った HTML と、ブラウザでの表示の id をそろえる（ないと読み込み時に警告が出る）
-						id="memo-list"
-						sensors={sensors}
-						collisionDetection={closestCenter}
-						// 上下にだけ、一覧の中でだけ動かせる
-						modifiers={[restrictToVerticalAxis, restrictToParentElement]}
-						accessibility={dndAccessibility}
-						onDragStart={({ activatorEvent }) => {
-							if (activatorEvent instanceof KeyboardEvent) {
-								setKeyboardDragging(true);
-								return;
-							}
-							// マウスや指で動かしたときだけ（キーボードでは、離したときのクリックが起きない）
-							preventNextClick();
-						}}
-						onDragEnd={handleDragEnd}
-						onDragCancel={() => setKeyboardDragging(false)}
-					>
-						<SortableContext items={memos.map((memo) => memo.id)} strategy={verticalListSortingStrategy}>
-							<ul ref={listRef} className="space-y-0.5" onKeyDown={moveFocus}>
-								{memos.map((memo) => (
-									<MemoListItem
-										key={memo.id}
-										memo={memo}
-										active={memo.id === currentId}
-										onDelete={setDeleting}
-									/>
-								))}
-							</ul>
-						</SortableContext>
-					</DndContext>
+					<div ref={listRef} onKeyDown={handleKeyDown}>
+						<MemoTree
+							parentId={null}
+							depth={0}
+							shared={{
+								memos,
+								currentId,
+								expanded,
+								onToggle: (memo) => toggle(memo.id),
+								onCreateChild: createChild,
+								onMove: setMoving,
+								onDelete: setDeleting,
+								reorderMemos,
+								setKeyboardDragging,
+							}}
+						/>
+					</div>
 				)}
 			</nav>
 
-			<DeleteMemoDialog memo={deleting} onCancel={() => setDeleting(undefined)} onConfirm={remove} />
+			<DeleteMemoDialog
+				memo={deleting}
+				descendantCount={deleting && memos ? descendantIdsOf(memos, deleting.id).size : 0}
+				onCancel={() => setDeleting(undefined)}
+				onConfirm={remove}
+			/>
+			<MoveMemoDialog
+				memo={moving}
+				memos={memos ?? []}
+				onCancel={() => setMoving(undefined)}
+				onConfirm={move}
+			/>
 		</aside>
 	);
 }

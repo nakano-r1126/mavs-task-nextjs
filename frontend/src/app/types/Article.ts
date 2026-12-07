@@ -6,5 +6,5 @@ export type Article = components["schemas"]["ArticleResponse"];
 // GET /articles の出力
 export type ListArticlesResponse = components["schemas"]["ListArticlesResponse"];
 
-// POST /articles・PUT /articles/:id の入力（タイトルと本文）
-export type ArticleInput = components["schemas"]["CreateArticleBody"];
+// PUT /articles/:id の入力（タイトルと本文。エディターの自動保存で送る）
+export type ArticleInput = components["schemas"]["UpdateArticleBody"];

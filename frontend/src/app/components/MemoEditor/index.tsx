@@ -1,10 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useApi } from "@/app/hooks/useApi";
 import { type SaveStatus, useAutoSave } from "@/app/hooks/useAutoSave";
-import { formatDateTime } from "@/app/lib/format";
+import { formatDateTime, titleOf } from "@/app/lib/format";
+import { ancestorsOf } from "@/app/lib/memoTree";
 import type { Article, ArticleInput } from "@/app/types/Article";
 import { useMemos } from "@/app/contexts/memos";
 
@@ -46,7 +48,9 @@ const SaveIndicator = ({ status, updatedAt }: { status: SaveStatus; updatedAt: s
  */
 export default function MemoEditor({ memo }: { memo: Article }) {
 	const api = useApi();
-	const { updateMemo } = useMemos();
+	const { memos, updateMemo } = useMemos();
+	// このメモがどのメモの中にあるか（上の階層から順に）。画面の上に「仕事 / 会議メモ /」のように出す
+	const ancestors = memos ? ancestorsOf(memos, memo.id) : [];
 	const [title, setTitle] = useState(memo.title);
 	const [content, setContent] = useState(memo.content);
 	const [updatedAt, setUpdatedAt] = useState(memo.updatedAt);
@@ -75,7 +79,22 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 
 	return (
 		<div className="flex min-h-full flex-col">
-			<div className="sticky top-0 flex h-12 items-center justify-end bg-background/90 px-6 text-xs text-muted-foreground backdrop-blur">
+			<div className="sticky top-0 flex h-12 items-center gap-4 bg-background/90 px-6 text-xs text-muted-foreground backdrop-blur">
+				<nav aria-label="このメモの場所" className="min-w-0 flex-1">
+					<ol className="flex min-w-0 items-center gap-1">
+						{ancestors.map((ancestor) => (
+							<li key={ancestor.id} className="flex min-w-0 items-center gap-1">
+								<Link
+									href={`/memos/${ancestor.id}`}
+									className="truncate rounded px-1 py-0.5 hover:bg-accent hover:text-foreground"
+								>
+									{titleOf(ancestor)}
+								</Link>
+								<span aria-hidden="true">/</span>
+							</li>
+						))}
+					</ol>
+				</nav>
 				<SaveIndicator status={status} updatedAt={updatedAt} />
 			</div>
 

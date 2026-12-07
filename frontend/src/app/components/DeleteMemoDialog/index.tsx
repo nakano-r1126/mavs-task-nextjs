@@ -18,10 +18,13 @@ import { titleOf } from "@/app/lib/format";
  */
 export default function DeleteMemoDialog({
 	memo,
+	descendantCount,
 	onCancel,
 	onConfirm,
 }: {
 	memo: Article | undefined;
+	// 中のメモ（子・孫…）の数。一緒に消えることを伝える
+	descendantCount: number;
 	onCancel: () => void;
 	onConfirm: (memo: Article) => void;
 }) {
@@ -30,7 +33,10 @@ export default function DeleteMemoDialog({
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>「{memo ? titleOf(memo) : ""}」を削除しますか？</AlertDialogTitle>
-					<AlertDialogDescription>削除したメモは元に戻せません。</AlertDialogDescription>
+					<AlertDialogDescription>
+						{descendantCount > 0 && `中のメモ（${descendantCount} 件）も一緒に削除されます。`}
+						削除したメモは元に戻せません。
+					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>キャンセル</AlertDialogCancel>
