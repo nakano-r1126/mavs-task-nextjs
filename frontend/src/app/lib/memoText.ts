@@ -1,7 +1,7 @@
 /**
  * メモの本文（ブロックの JSON）から、画面に見えている文字だけを取り出す（検索に使う）
  * JSON の文字列をそのまま探すと、"type" や "paragraph"、"textColor" のような、形を表すための言葉にも当たってしまうため
- * - 取り出すもの：段落・見出し・箇条書き・チェックリスト・表のセルなどの文字、リンクの文字
+ * - 取り出すもの：段落・見出し・箇条書き・チェックリスト・表のセルなどの文字、リンクの文字、YouTube のカードの動画のタイトルとチャンネルの名前
  * - 捨てるもの：ブロックの種類、文字の色・太字などの設定、ブロックの ID
  * - ページへのリンク：保存しているのはリンク先のメモの ID だけなので、探すときにリンク先の今のタイトルに置き換える
  * 前の形（マークダウン）の本文や、JSON でない本文は、そのままの文字を使う
@@ -33,11 +33,23 @@ const inlineParts = (value: unknown): TextPart[] => {
 	return inlineParts(value.content);
 };
 
+// YouTube の動画のカード：保存してある動画のタイトルとチャンネルの名前（カードに見えている文字）
+const youtubeParts = (block: Record<string, unknown>): TextPart[] => {
+	if (block.type !== "youtube" || !isRecord(block.props)) return [];
+	const { title, author } = block.props;
+	return [typeof title === "string" ? title : "", " ", typeof author === "string" ? author : ""];
+};
+
 // ブロックの配列から文字を取り出す。ブロックごとに改行し、中のブロック（子）も順にたどる
 const blockParts = (blocks: unknown[]): TextPart[] =>
 	blocks.flatMap((block) =>
 		isRecord(block)
-			? [...inlineParts(block.content), "\n", ...(Array.isArray(block.children) ? blockParts(block.children) : [])]
+			? [
+					...inlineParts(block.content),
+					...youtubeParts(block),
+					"\n",
+					...(Array.isArray(block.children) ? blockParts(block.children) : []),
+				]
 			: [],
 	);
 

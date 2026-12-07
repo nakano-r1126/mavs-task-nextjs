@@ -68,6 +68,7 @@ const errorDescriptions: Record<number, string> = {
   404: '見つからない（他人のデータを含む）',
   409: 'すでに存在する',
   500: 'サーバーのエラー',
+  502: '外部のサービス（YouTube など）から情報を取れなかった',
 };
 
 /**

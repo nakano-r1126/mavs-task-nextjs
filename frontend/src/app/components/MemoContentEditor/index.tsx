@@ -6,6 +6,7 @@ import {
 	defaultBlockSpecs,
 	defaultInlineContentSpecs,
 	filterSuggestionItems,
+	insertOrUpdateBlockForSlashMenu,
 } from "@blocknote/core";
 import { SuggestionMenu } from "@blocknote/core/extensions";
 import { ja } from "@blocknote/core/locales";
@@ -17,22 +18,25 @@ import {
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
-import { FileTextIcon, LinkIcon } from "lucide-react";
+import { FileTextIcon, LinkIcon, PlayIcon } from "lucide-react";
 import { sectionIdsOf, useMemos } from "@/app/contexts/memos";
 import { titleOf } from "@/app/lib/format";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
+import { youtubeVideoIdOf } from "@/app/lib/youtube";
 import PageLinkMenu, { type PageLinkItem } from "./PageLinkMenu";
 import { pageLinkSpec } from "./pageLink";
+import { youtubeBlockSpec } from "./youtubeBlock";
 
 /**
  * 使えるブロック。画像・動画・音声・ファイルだけを外す（アップロード先がなく、URL で貼ると外部のサイトから読み込むため）
  * 文字の飾り（太字・下線・文字の色・背景の色など）は、標準のものをすべて使う
  * 「/」のメニューと、ブロックの種類の切り替えは、ここにあるブロックの項目だけを自動で出す
  * 文の中には、標準の文字とリンクのほかに、ほかのメモへのリンク（pageLink）を入れられる
+ * YouTube の動画だけは、カード（youtube）で入れられる（情報とサムネイルは backend が決まった場所から取る。再生は ▶ を押したときだけ）
  */
 const { audio, file, image, video, ...blockSpecs } = defaultBlockSpecs;
 const schema = BlockNoteSchema.create({
-	blockSpecs,
+	blockSpecs: { ...blockSpecs, youtube: youtubeBlockSpec() },
 	inlineContentSpecs: { ...defaultInlineContentSpecs, pageLink: pageLinkSpec },
 });
 
@@ -99,7 +103,24 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	// あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため、作る時点で入れる。変換は最初の 1 回だけでよいので、useState の初期化関数で行う
 	const [initialContent] = useState(() => toBlocks(content));
 	// メニューなどの表示は日本語にする
-	const editor = useCreateBlockNote({ schema, initialContent, dictionary: ja });
+	const editor = useCreateBlockNote({
+		schema,
+		initialContent,
+		dictionary: ja,
+		// 何も書いていない行に、YouTube の動画の URL だけを貼ったら、動画のカードにする
+		// 文の途中に貼ったときや、ほかの URL・文章は、これまでどおり（ふつうのリンク・文字）
+		pasteHandler: ({ event, editor, defaultPasteHandler }) => {
+			const videoId = youtubeVideoIdOf(event.clipboardData?.getData("text/plain") ?? "");
+			const block = editor.getTextCursorPosition().block;
+			const isEmptyLine = block.type === "paragraph" && Array.isArray(block.content) && block.content.length === 0;
+			if (!videoId || !isEmptyLine) return defaultPasteHandler();
+			editor.updateBlock(block, { type: "youtube", props: { videoId } });
+			// カードの下に空の行を作り、続けて書けるようにする
+			const [next] = editor.insertBlocks([{ type: "paragraph" }], block, "after");
+			editor.setTextCursorPosition(next, "start");
+			return true;
+		},
+	});
 	const { memos, sections } = useMemos();
 	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
 	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
@@ -152,6 +173,16 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 			}),
 	};
 
+	// 「/」のメニューの「YouTube の動画」：URL を入れる欄の付いたカードを作る
+	const youtubeSlashItem: DefaultReactSuggestionItem = {
+		title: "YouTube の動画",
+		subtext: "動画のカードを入れる（URL を空の行に貼っても入る）",
+		aliases: ["youtube", "video", "movie", "ゆーちゅーぶ", "どうが"],
+		group: "その他",
+		icon: <PlayIcon className="size-4" />,
+		onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "youtube" }),
+	};
+
 	return (
 		<div className="min-h-[50vh] flex-1 cursor-text pb-24" onMouseDown={focusEnd}>
 			<BlockNoteView
@@ -175,6 +206,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 							[
 								...getDefaultReactSlashMenuItems(editor).filter((item) => !hiddenSlashMenuItems.has(item.title)),
 								pageLinkSlashItem,
+								youtubeSlashItem,
 							],
 							query,
 						)

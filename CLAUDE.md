@@ -47,7 +47,7 @@ e2e/        E2E テスト（Playwright 1.65.2。frontend・backend とは別の 
 | サービス | `backend/src/services/<機能>/<機能>Service.ts` | ビジネスロジック。DB の CRUD。見つからないときなどは例外（`error.exceptions.ts`）を投げる |
 | DB のスキーマ | `backend/prisma/schema.prisma` | テーブル定義（Prisma）。マイグレーションと型はここから生成する。サービスは `src/db/prisma.ts` の `prisma` で DB を使う |
 
-ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`、`/sections`）。
+ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`、`/sections`、`/youtube`）。
 
 #### ルーターの書き方（`routes/apiRouter.ts`）
 - `createApiRouter({ basePath, tag })` でルーターを作り、`route({ method, path, summary, request, response, ... }, handler)` で API を足す。1 つの定義から、Express のルートと OpenAPI の定義の両方が登録される（コードとドキュメントがずれない）
@@ -68,6 +68,7 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 - `articles`（モデル `Article`）：id, title, content (TEXT。BlockNote のブロックの JSON の文字列。前に保存したメモはマークダウンのことがあり、画面はどちらも読める), position（サイドバーの並び順。同じ親の中で、小さいほど上）, parent_id（親のメモ。空なら一番上の階層。(parent_id, author_id) → articles(id, author_id), ON DELETE CASCADE）, section_id（サイドバーのセクション。一番上の階層のメモにだけ入れ、中のメモはいつも空で親についていく。空なら「メモ」。(section_id, author_id) → sections(id, author_id), ON DELETE CASCADE）。親・セクションの外部キーは author_id との組（複合の外部キー）なので、持ち主の違う親・セクションを指すデータは DB が拒否する（サービスの確かめに加えた 2 段目の守り。articles・sections に UNIQUE (id, author_id)）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)・(parent_id)・(section_id)
 - `sections`（モデル `Section`）：id, name, position（並び順。小さいほど上。新しいセクションは一番下）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position)。サイドバーの一番上の「メモ」は行を持たない決まった置き場所（`section_id` が空のメモ）
   - API：一覧 `GET /sections`（`{ items: [...] }`）、作成 `POST /sections`（201）、名前の変更 `PUT /sections/:id`、並べ替え `PUT /sections/order`（自分のセクションの ID を上から順にすべて。一致しなければ 409）、削除 `DELETE /sections/:id`（中のメモも消える）。どれも認証が必要。`SectionService` も `authorId` で絞り込み、他人のものは 404
+- YouTube の動画のカード：`GET /youtube/videos/:videoId`（認証が必要。DB は使わない）。サーバーが決まった 2 か所（`www.youtube.com/oembed` と `i.ytimg.com`）だけへ、ID から組み立てた URL で取りに行き、`{ videoId, title, author, thumbnail }`（サムネイルは data: URL か null）を返す。ID の形が違えば 400、ない・非公開の動画は 404、YouTube から取れなければ 502。1 時間覚えておく。取りに行く先は `YoutubeService.test.ts`（`fetch` のモック）で確かめる（SSRF を防ぐため。理由は `docs/decisions.md`）
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
   - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため。`parentId` を渡すとそのメモの中に作る。`sectionId` を渡すと、そのセクションの一番上の階層に作る）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す。中のメモも消える）、並べ替え `PUT /articles/order`（ある親（`parentId`。null なら `sectionId` のセクションの一番上の階層）の中の自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）、移動 `PUT /articles/:id/move`（`{ parentId, sectionId, index }`。別の親（またはセクションの一番上の階層）の中の index 番目へ。自分自身・自分の中のメモへは 400、他人のメモ・ないメモは 404）。どれも認証が必要。新しいメモは同じ親の中の一番上（並び順の最小値 − 1）に置く
   - 一覧は階層に関係なく全部を返し、画面が `parentId` で木の形に組み立てる（`lib/memoTree.ts`）

@@ -18,13 +18,21 @@ flowchart LR
   end
 
   ui -->|画面の HTML・JS| next
+  subgraph youtube["YouTube（外部）"]
+    oembed["www.youtube.com/oembed<br>i.ytimg.com"]
+    player["youtube-nocookie.com<br>（プレイヤー）"]
+  end
+
   ui -->|"API（fetch、credentials: include）<br>Cookie: token=JWT"| api
   api -->|Prisma| db
   pgadmin -->|テーブルを見る| db
+  api -->|"動画のタイトル・サムネイル<br>（決まった 2 か所だけ）"| oembed
+  ui -.->|"▶ を押したときだけ"| player
 ```
 
 - 画面（Next.js）と API（Express）は別のサーバー。ブラウザが API を直接呼ぶ（Next.js のサーバーは API を中継しない）
 - 別のオリジン（`:3000` → `:3001`）から Cookie 付きで呼ぶので、API は CORS で `http://localhost:3000` だけを許し、`credentials: true` にしている（`config/cors-config.ts`）
+- 外部と通信するのは、YouTube の動画のカードだけ。サーバーは決まった 2 か所へ、動画の ID から組み立てた URL で取りに行く（SSRF を防ぐため。[decisions.md](decisions.md) の「YouTube の動画のカード」）。ブラウザは ▶ を押すまで YouTube と通信しない
 - 起動すると、backend は `.env` の用意（`JWT_SECRET` がなければ作る）→ Prisma クライアントの生成 → マイグレーション → テストユーザーの投入 をしてから立ち上がる。DB を手で用意しなくてよい
 
 ## ログイン（Cookie での認証）の流れ

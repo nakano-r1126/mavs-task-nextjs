@@ -27,6 +27,10 @@
     {
       "name": "users",
       "description": "ユーザー"
+    },
+    {
+      "name": "youtube",
+      "description": "本文に貼った YouTube の動画のカード。サーバーが決まった場所（YouTube）だけから情報を取ってくる"
     }
   ],
   "components": {
@@ -528,6 +532,39 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "YoutubeVideoResponse": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{11}$",
+            "example": "dQw4w9WgXcQ"
+          },
+          "title": {
+            "type": "string",
+            "example": "動画のタイトル"
+          },
+          "author": {
+            "type": "string",
+            "description": "投稿したチャンネルの名前",
+            "example": "チャンネルの名前"
+          },
+          "thumbnail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "サムネイルの画像（JPEG を data: URL にしたもの）。サーバーが代わりに取ってきて渡すので、ブラウザは YouTube と通信しない。取れなかったときは null",
+            "example": "data:image/jpeg;base64,/9j/4AAQ..."
+          }
+        },
+        "required": [
+          "videoId",
+          "title",
+          "author",
+          "thumbnail"
         ]
       }
     },
@@ -1897,6 +1934,102 @@
           },
           "500": {
             "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/youtube/videos/{videoId}": {
+      "get": {
+        "tags": [
+          "youtube"
+        ],
+        "summary": "YouTube の動画のタイトル・チャンネルの名前・サムネイルを取得する",
+        "description": "サーバーが YouTube の公開の API（oEmbed）とサムネイルの画像を取り、まとめて返す。取りに行く URL は動画の ID からサーバーが組み立てる（貼られた URL そのものへは取りに行かない）。サムネイルは data: URL で返すので、ブラウザは YouTube と通信しない",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{11}$",
+              "example": "dQw4w9WgXcQ"
+            },
+            "required": true,
+            "name": "videoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/YoutubeVideoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "外部のサービス（YouTube など）から情報を取れなかった",
             "content": {
               "application/json": {
                 "schema": {
