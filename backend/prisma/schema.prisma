@@ -30,14 +30,17 @@ model Article {
   id        Int      @id @default(autoincrement())
   title     String   @db.VarChar(255)
   content   String
+  // サイドバーでの並び順（小さいほど上）。ドラッグで並べ替えると 0, 1, 2… を振り直す
+  // 新しいメモは、今の一番小さい値より 1 小さくして一番上に置く
+  position  Int      @default(0)
   authorId  Int      @map("author_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   // ユーザーを消すと、そのユーザーのメモも消える
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
-  // 「自分のメモを作成日の新しい順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
-  // （更新日の順だと、自動保存のたびに一覧の並びが動くので、作成日の順にした）
-  @@index([authorId, createdAt(sort: Desc)])
+  // 「自分のメモを並び順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
+  // 並び順が同じとき（並べ替える前からあるメモはどれも 0）は、作成日の新しい順にする
+  @@index([authorId, position, createdAt(sort: Desc)])
   @@map("articles")
 }

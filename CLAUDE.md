@@ -63,9 +63,9 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 
 ### DB（`backend/prisma/schema.prisma`）
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（bcrypt のハッシュ。`AuthService.hashPassword` / `verifyPassword`）, created_at, updated_at
-- `articles`（モデル `Article`）：id, title, content (TEXT), author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, created_at DESC)
+- `articles`（モデル `Article`）：id, title, content (TEXT。マークダウン), position（サイドバーの並び順。小さいほど上）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
-  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）。どれも認証が必要
+  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）、並べ替え `PUT /articles/order`（自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）。どれも認証が必要。新しいメモは一番上（並び順の最小値 − 1）に置く
   - `ArticleService` は `authorId`（トークンのユーザー ID）で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
 - マイグレーションは `backend/prisma/migrations/`、テストユーザーは `backend/prisma/seed.ts`
@@ -122,7 +122,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
 - フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。React 19 なので、shadcn/ui の部品はそのまま使える（`Button`・`Input`・`AlertDialogOverlay` は React 18 だったときに `React.forwardRef` に直したもので、React 19 でもそのまま動く）
-- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
+- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、サイドバーのドラッグは dnd-kit（`components/MemoListItem`）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
@@ -165,3 +165,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-05（続き 5）：ユーザー登録をマージ（PR #15）。画面を Notion 風に作り直し（`feat/notion-ui`）：Tailwind CSS v4 ＋ shadcn/ui（Radix）を導入（テレメトリーなしを確認。React 18 なので `Button`・`Input`・`AlertDialogOverlay` を forwardRef に直した。フォントは Web フォントを読まず OS の日本語フォント）。メモは `/memos`・`/memos/[id]` の 1 画面（左にサイドバー、右にエディター、0.8 秒のデバウンスで自動保存、削除は確認ダイアログ＋トースト、ユーザーのメニューにログアウト）。API はタイトルを空でもよくし、一覧を作成日時の新しい順に（インデックスもマイグレーションで変更）。ドラッグでの並べ替え（`position` 列）は改善点に回した。サインイン・登録画面も shadcn/ui のカードに。CSS Modules・Header・MemoList・MemoForm は削除。frontend の `node_modules` のボリュームは作り直す。ブラウザで確認済み。次は提出物（README、ER 図・構成図、テスト方針、改善点）
 - 2026-12-07：別の PC で再開（`node_modules` のボリュームを作り直し、必須・任意の要件がブラウザで動くことを確認）。発表は 2026-12-09。今日の予定：午前はブロックのエディターとマークダウン（`feat/block-editor`。BlockNote、保存はマークダウンの文字列で `content` 列に入れ、API・DB は変えない）、午後は提出物（README の書き直し、ER 図・構成図、テスト方針、改善点）。README には、課題の構成（ルーター・サービス・モデル）とこのリポジトリの場所の対応を載せる（モデルは Prisma に移したので `prisma/schema.prisma`）。明日は発表の準備と予備
 - 2026-12-07（続き）：本文のエディター（BlockNote の shadcn 版）は React 19 向けで、React 18 ではブロックの取っ手のメニューが表示されなかった（2 回押すとブロックが消える）。Next.js 15・React 19 に上げて直した（`params`・`searchParams` が Promise になったので 2 つのページを直した）。frontend の `node_modules` のボリュームは作り直す
+- 2026-12-07（続き 2）：サイドバーのメモをドラッグで並べ替えられるようにした（`feat/sidebar-reorder`）：`articles` に `position` 列（マイグレーション）、`PUT /articles/order`（他人のメモが混ざる・一覧が古いなら 409）、サイドバーは dnd-kit（キーボードでも並べ替えられる）。テストは計 130 件。curl とブラウザで確認済み。このあと、ページの入れ子（`parent_id`）→ セクション分けの順で作る予定。明日の午前は提出物と発表の準備にあてる

@@ -284,7 +284,7 @@ export interface paths {
         };
         /**
          * 自分のメモの一覧を取得する
-         * @description 作成日時の新しい順に返す（更新日時の順だと、自動保存のたびに並びが動くため）
+         * @description サイドバーの並び順で返す。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）
          */
         get: {
             parameters: {
@@ -599,6 +599,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/articles/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 自分のメモを並べ替える
+         * @description 自分のメモの ID を、上から順にすべて送る。送った ID が自分のメモと一致しない（一部だけ・他人のメモ・一覧が古い）ときは 409 で、何も変えない
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReorderArticlesBody"];
+                };
+            };
+            responses: {
+                /** @description 並べ替えたあとの一覧 */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListArticlesResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description すでに存在する */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -709,6 +790,17 @@ export interface components {
              *     * [x] 卵
              */
             content: string;
+        };
+        ReorderArticlesBody: {
+            /**
+             * @description 自分のメモの ID を、上から順にすべて並べたもの
+             * @example [
+             *       3,
+             *       1,
+             *       2
+             *     ]
+             */
+            ids: number[];
         };
         UpdateArticleBody: {
             /** @example 買い物リスト */

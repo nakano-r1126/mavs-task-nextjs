@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { NotFoundException } from '../../error.exceptions.js';
+import { ConflictException, NotFoundException } from '../../error.exceptions.js';
 import { tokenCookieOf } from '../../test/auth.js';
 
 // DB を使う ArticleService はモックにする
@@ -12,6 +12,7 @@ const articleService = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  reorder: vi.fn(),
 }));
 vi.mock('../../services/articles/ArticleService.js', () => ({
   default: class {
@@ -20,6 +21,7 @@ vi.mock('../../services/articles/ArticleService.js', () => ({
     create = articleService.create;
     update = articleService.update;
     delete = articleService.delete;
+    reorder = articleService.reorder;
   },
 }));
 
@@ -48,6 +50,7 @@ describe('認証', () => {
     { method: 'get', path: '/articles/5' },
     { method: 'post', path: '/articles' },
     { method: 'put', path: '/articles/5' },
+    { method: 'put', path: '/articles/order' },
     { method: 'delete', path: '/articles/5' },
   ];
 
@@ -191,5 +194,34 @@ describe('DELETE /articles/:id', () => {
     const response = await request(app).delete('/articles/5').set('Cookie', cookie);
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe('PUT /articles/order', () => {
+  it('ID の並びをサービスに渡し、並べ替えたあとの一覧を { items: [...] } で返す（/:id の更新と取り違えない）', async () => {
+    articleService.reorder.mockResolvedValue([memo]);
+
+    const response = await request(app).put('/articles/order').set('Cookie', cookie).send({ ids: [5] });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: [memo] });
+    expect(articleService.reorder).toHaveBeenCalledWith({ userId: 1 }, { ids: [5] });
+    expect(articleService.update).not.toHaveBeenCalled();
+  });
+
+  it('同じ ID が 2 回入っていたら 400 で、サービスを呼ばない', async () => {
+    const response = await request(app).put('/articles/order').set('Cookie', cookie).send({ ids: [5, 5] });
+
+    expect(response.status).toBe(400);
+    expect(articleService.reorder).not.toHaveBeenCalled();
+  });
+
+  it('サービスが「一覧が最新でない」を投げたら 409（他人のメモが混ざっていても同じ）', async () => {
+    articleService.reorder.mockRejectedValue(new ConflictException('メモの一覧が最新ではありません。画面を再読み込みしてください'));
+
+    const response = await request(app).put('/articles/order').set('Cookie', cookie).send({ ids: [5, 9] });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ message: 'メモの一覧が最新ではありません。画面を再読み込みしてください' });
   });
 });
