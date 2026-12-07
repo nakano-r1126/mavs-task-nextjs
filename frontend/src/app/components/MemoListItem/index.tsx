@@ -1,71 +1,159 @@
 "use client";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { FileTextIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, FileTextIcon, FolderInputIcon, MoreHorizontalIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { titleOf } from "@/app/lib/format";
 import type { Article } from "@/app/types/Article";
 
+// 1 階層ごとに、右へずらす幅（px）
+const indentPerDepth = 12;
+
 type Props = {
 	memo: Article;
+	// 階層の深さ（一番上が 0）
+	depth: number;
 	// 開いているメモか
 	active: boolean;
-	// 削除ボタンを押したとき
+	// 中にメモがあるか（あれば開閉の ▶ を出す）
+	hasChildren: boolean;
+	// 中のメモを開いているか
+	expanded: boolean;
+	onToggle: (memo: Article) => void;
+	// 「＋」：このメモの中にメモを作る
+	onCreateChild: (memo: Article) => void;
+	// 「…」のメニューの「移動」
+	onMove: (memo: Article) => void;
+	// 「…」のメニューの「削除」
 	onDelete: (memo: Article) => void;
+	// 中のメモの一覧（開いているときだけ）
+	children?: ReactNode;
 };
 
 /**
- * サイドバーのメモの 1 行。行をつかんでドラッグすると並べ替えられる（dnd-kit）
+ * サイドバーのメモの 1 行。行をつかんでドラッグすると、同じ階層の中で並べ替えられる（dnd-kit）
  * キーボードでも、メモ（リンク）にフォーカスして Space で持ち上げ、↑↓ で動かし、Space で置ける（Enter はこれまでどおりメモを開く）
  * 持ち上げる役はリンクにする。行（li）にもフォーカスできると、1 行にフォーカスできる場所が 2 つになり、
  * リンクのほうにフォーカスがあるときに Space を押しても持ち上がらない（dnd-kit は持ち上げる役の要素のキーだけを見る）
+ * 中のメモ（子）の一覧は、この li の中に入れる。ドラッグすると、中のメモごと動く
  */
-export default function MemoListItem({ memo, active, onDelete }: Props) {
+export default function MemoListItem({
+	memo,
+	depth,
+	active,
+	hasChildren,
+	expanded,
+	onToggle,
+	onCreateChild,
+	onMove,
+	onDelete,
+	children,
+}: Props) {
 	const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
 		id: memo.id,
 	});
+	const title = titleOf(memo);
+	const indent = depth * indentPerDepth;
 
 	return (
 		<li
 			ref={setNodeRef}
 			// ドラッグ中は、指の位置に合わせて行を動かす
 			style={{ transform: CSS.Translate.toString(transform), transition }}
-			className={cn("group relative rounded-md", isDragging && "z-10 bg-sidebar shadow-md")}
+			className={cn("rounded-md", isDragging && "relative z-10 bg-sidebar shadow-md")}
 		>
-			<Link
-				ref={setActivatorNodeRef}
-				href={`/memos/${memo.id}`}
-				aria-current={active ? "page" : undefined}
-				// 並べ替えの操作の説明（Space で持ち上げる…）を、画面を読み上げるソフトに伝える
-				// （dnd-kit の attributes にある role="button" などは、リンクの役割を上書きしてしまうので付けない）
-				aria-describedby={attributes["aria-describedby"]}
-				// ブラウザの標準のドラッグ（リンクをつかむとリンクごと動く）を止め、dnd-kit のドラッグだけにする
-				draggable={false}
-				{...listeners}
-				className={cn(
-					"flex h-8 items-center gap-2 rounded-md pl-2 pr-8 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring",
-					active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-					isDragging && "cursor-grabbing",
+			{/* group は行だけに付ける（li に付けると、中のメモにマウスを乗せたときに、親の行のボタンまで出てしまう） */}
+			<div className="group relative">
+				<Link
+					ref={setActivatorNodeRef}
+					href={`/memos/${memo.id}`}
+					aria-current={active ? "page" : undefined}
+					// ←→ で開閉するときに、どのメモかを見分ける
+					data-memo-id={memo.id}
+					// 並べ替えの操作の説明（Space で持ち上げる…）を、画面を読み上げるソフトに伝える
+					// （dnd-kit の attributes にある role="button" などは、リンクの役割を上書きしてしまうので付けない）
+					aria-describedby={attributes["aria-describedby"]}
+					// ブラウザの標準のドラッグ（リンクをつかむとリンクごと動く）を止め、dnd-kit のドラッグだけにする
+					draggable={false}
+					{...listeners}
+					// 左に開閉の ▶ の場所（20px）を空けておく（中にメモがなくても、アイコンの位置をそろえるため）
+					style={{ paddingLeft: indent + 28 }}
+					className={cn(
+						"flex h-8 items-center gap-2 rounded-md pr-14 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring",
+						active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+						isDragging && "cursor-grabbing",
+					)}
+				>
+					<FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+					<span className={cn("truncate", !memo.title && "text-muted-foreground")}>{title}</span>
+				</Link>
+
+				{/* ボタンはリンクの外に置き、押してもメモを開かないようにする（リンクの中にボタンを入れるのは HTML の決まりでもできない） */}
+				{hasChildren && (
+					<button
+						type="button"
+						aria-label={`「${title}」の中のメモを${expanded ? "閉じる" : "開く"}`}
+						aria-expanded={expanded}
+						onClick={() => onToggle(memo)}
+						style={{ left: indent + 6 }}
+						className="absolute top-1.5 flex size-5 items-center justify-center rounded text-muted-foreground outline-none hover:bg-sidebar-border focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						<ChevronRightIcon className={cn("size-3.5 transition-transform", expanded && "rotate-90")} />
+					</button>
 				)}
-			>
-				<FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-				<span className={cn("truncate", !memo.title && "text-muted-foreground")}>{titleOf(memo)}</span>
-			</Link>
-			{/* 削除ボタンはリンクの外に置き、押してもメモを開かないようにする。マウスを乗せた行と、開いている行に出す */}
-			<Button
-				variant="ghost"
-				size="icon-xs"
-				aria-label={`「${titleOf(memo)}」を削除`}
-				onClick={() => onDelete(memo)}
-				className={cn(
-					"absolute right-1 top-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100",
-					active && "opacity-100",
-				)}
-			>
-				<Trash2Icon />
-			</Button>
+
+				{/* マウスを乗せた行・開いている行・キーボードでフォーカスした行に出す */}
+				<div
+					className={cn(
+						"absolute right-1 top-1 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100",
+						active && "opacity-100",
+					)}
+				>
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								variant="ghost"
+								size="icon-xs"
+								aria-label={`「${title}」のメニュー`}
+								className="text-muted-foreground"
+							>
+								<MoreHorizontalIcon />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="start" className="w-44">
+							<DropdownMenuItem onSelect={() => onMove(memo)}>
+								<FolderInputIcon />
+								移動
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem variant="destructive" onSelect={() => onDelete(memo)}>
+								<Trash2Icon />
+								削除
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						aria-label={`「${title}」の中にメモを作る`}
+						onClick={() => onCreateChild(memo)}
+						className="text-muted-foreground"
+					>
+						<PlusIcon />
+					</Button>
+				</div>
+			</div>
+			{children}
 		</li>
 	);
 }

@@ -226,6 +226,15 @@
             "description": "本文（マークダウン。画面のブロックのエディターが書き出す）",
             "example": "# 買い物\n\n* [ ] 牛乳\n* [x] 卵"
           },
+          "parentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層",
+            "example": null
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -241,6 +250,7 @@
           "id",
           "title",
           "content",
+          "parentId",
           "createdAt",
           "updatedAt"
         ]
@@ -257,6 +267,16 @@
             "type": "string",
             "description": "本文（マークダウン。画面のブロックのエディターが書き出す）",
             "example": "# 買い物\n\n* [ ] 牛乳\n* [x] 卵"
+          },
+          "parentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "default": null,
+            "description": "親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層",
+            "example": null
           }
         },
         "required": [
@@ -267,6 +287,16 @@
       "ReorderArticlesBody": {
         "type": "object",
         "properties": {
+          "parentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "default": null,
+            "description": "親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層",
+            "example": null
+          },
           "ids": {
             "type": "array",
             "items": {
@@ -274,7 +304,7 @@
               "exclusiveMinimum": 0
             },
             "maxItems": 1000,
-            "description": "自分のメモの ID を、上から順にすべて並べたもの",
+            "description": "その親の中の、自分のメモの ID を、上から順にすべて並べたもの",
             "example": [
               3,
               1,
@@ -303,6 +333,30 @@
         "required": [
           "title",
           "content"
+        ]
+      },
+      "MoveArticleBody": {
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層",
+            "example": null
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "動かした先の親の中での位置（0 が一番上）。子の数より大きければ一番下",
+            "example": 0
+          }
+        },
+        "required": [
+          "parentId"
         ]
       }
     },
@@ -564,7 +618,7 @@
           "articles"
         ],
         "summary": "自分のメモの一覧を取得する",
-        "description": "サイドバーの並び順で返す。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）",
+        "description": "階層に関係なく、自分のメモをすべてサイドバーの並び順（同じ親の中の順番）で返す。木の形には、parentId で同じ親の子を集めて組み立てる。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）",
         "security": [
           {
             "token": []
@@ -626,6 +680,7 @@
           "articles"
         ],
         "summary": "メモを作成する",
+        "description": "parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。同じ親の中の一番上に置く",
         "security": [
           {
             "token": []
@@ -671,6 +726,16 @@
           },
           "401": {
             "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
             "content": {
               "application/json": {
                 "schema": {
@@ -874,6 +939,7 @@
           "articles"
         ],
         "summary": "自分のメモを削除する",
+        "description": "中のメモ（子・孫…）も一緒に削除する",
         "security": [
           {
             "token": []
@@ -958,8 +1024,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "自分のメモを並べ替える",
-        "description": "自分のメモの ID を、上から順にすべて送る。送った ID が自分のメモと一致しない（一部だけ・他人のメモ・一覧が古い）ときは 409 で、何も変えない",
+        "summary": "自分のメモを並べ替える（同じ親の中で）",
+        "description": "ある親の中（parentId。null なら一番上の階層）の自分のメモの ID を、上から順にすべて送る。送った ID がその親の中の自分のメモと一致しない（一部だけ・他人のメモ・別の親のメモ・一覧が古い）ときは 409 で、何も変えない",
         "security": [
           {
             "token": []
@@ -1015,6 +1081,101 @@
           },
           "409": {
             "description": "すでに存在する",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articles/{id}/move": {
+      "put": {
+        "tags": [
+          "articles"
+        ],
+        "summary": "自分のメモを、別のメモの中（または一番上の階層）へ移動する",
+        "description": "parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら一番上の階層。動かすメモ・移動先が自分のメモでなければ 404、自分自身や自分の中のメモの下へは 400",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveArticleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "移動したあとの一覧",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListArticlesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
             "content": {
               "application/json": {
                 "schema": {

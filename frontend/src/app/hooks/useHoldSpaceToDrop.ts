@@ -14,7 +14,7 @@ const isArrowKey = (code: string) => code === "ArrowUp" || code === "ArrowDown";
  */
 export const useHoldSpaceToDrop = () => {
 	// メモの一覧（この中にフォーカスがあるときだけ、繰り返しの Space を止める。本文で Space を押しっぱなしにしたときは止めない）
-	const listRef = useRef<HTMLUListElement>(null);
+	const listRef = useRef<HTMLDivElement>(null);
 	// キーボードで持ち上げているか
 	const dragging = useRef(false);
 	// Space を押しているか

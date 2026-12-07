@@ -284,7 +284,7 @@ export interface paths {
         };
         /**
          * 自分のメモの一覧を取得する
-         * @description サイドバーの並び順で返す。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）
+         * @description 階層に関係なく、自分のメモをすべてサイドバーの並び順（同じ親の中の順番）で返す。木の形には、parentId で同じ親の子を集めて組み立てる。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）
          */
         get: {
             parameters: {
@@ -336,7 +336,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** メモを作成する */
+        /**
+         * メモを作成する
+         * @description parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。同じ親の中の一番上に置く
+         */
         post: {
             parameters: {
                 query?: never;
@@ -372,6 +375,15 @@ export interface paths {
                 };
                 /** @description 認証されていない・トークンが無効 */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 見つからない（他人のデータを含む） */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -533,7 +545,10 @@ export interface paths {
             };
         };
         post?: never;
-        /** 自分のメモを削除する */
+        /**
+         * 自分のメモを削除する
+         * @description 中のメモ（子・孫…）も一緒に削除する
+         */
         delete: {
             parameters: {
                 query?: never;
@@ -608,8 +623,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * 自分のメモを並べ替える
-         * @description 自分のメモの ID を、上から順にすべて送る。送った ID が自分のメモと一致しない（一部だけ・他人のメモ・一覧が古い）ときは 409 で、何も変えない
+         * 自分のメモを並べ替える（同じ親の中で）
+         * @description ある親の中（parentId。null なら一番上の階層）の自分のメモの ID を、上から順にすべて送る。送った ID がその親の中の自分のメモと一致しない（一部だけ・他人のメモ・別の親のメモ・一覧が古い）ときは 409 で、何も変えない
          */
         put: {
             parameters: {
@@ -655,6 +670,89 @@ export interface paths {
                 };
                 /** @description すでに存在する */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/articles/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 自分のメモを、別のメモの中（または一番上の階層）へ移動する
+         * @description parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら一番上の階層。動かすメモ・移動先が自分のメモでなければ 404、自分自身や自分の中のメモの下へは 400
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["MoveArticleBody"];
+                };
+            };
+            responses: {
+                /** @description 移動したあとの一覧 */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListArticlesResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 見つからない（他人のデータを含む） */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -769,6 +867,11 @@ export interface components {
              */
             content: string;
             /**
+             * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
+             * @example null
+             */
+            parentId: number | null;
+            /**
              * Format: date-time
              * @example 2026-12-04T10:00:00.000Z
              */
@@ -790,10 +893,22 @@ export interface components {
              *     * [x] 卵
              */
             content: string;
+            /**
+             * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
+             * @default null
+             * @example null
+             */
+            parentId: number | null;
         };
         ReorderArticlesBody: {
             /**
-             * @description 自分のメモの ID を、上から順にすべて並べたもの
+             * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
+             * @default null
+             * @example null
+             */
+            parentId: number | null;
+            /**
+             * @description その親の中の、自分のメモの ID を、上から順にすべて並べたもの
              * @example [
              *       3,
              *       1,
@@ -813,6 +928,19 @@ export interface components {
              *     * [x] 卵
              */
             content: string;
+        };
+        MoveArticleBody: {
+            /**
+             * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
+             * @example null
+             */
+            parentId: number | null;
+            /**
+             * @description 動かした先の親の中での位置（0 が一番上）。子の数より大きければ一番下
+             * @default 0
+             * @example 0
+             */
+            index: number;
         };
     };
     responses: never;

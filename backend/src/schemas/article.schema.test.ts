@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ArticleParams, CreateArticleBody, ReorderArticlesBody, UpdateArticleBody } from './article.schema.js';
+import {
+  ArticleParams,
+  CreateArticleBody,
+  MoveArticleBody,
+  ReorderArticlesBody,
+  UpdateArticleBody,
+} from './article.schema.js';
 
 // メモの入力のバリデーション（ルールの細部）。API がこのスキーマを使っているか・出力の形は、API テストで確かめる
 
@@ -10,7 +16,7 @@ describe('メモの作成・更新の入力のバリデーション（CreateArti
     { name: 'UpdateArticleBody', schema: UpdateArticleBody },
   ])('$name', ({ schema }) => {
     it('タイトルと本文があれば通る', () => {
-      expect(schema.parse({ title: '買い物リスト', content: '牛乳' })).toEqual({
+      expect(schema.parse({ title: '買い物リスト', content: '牛乳' })).toMatchObject({
         title: '買い物リスト',
         content: '牛乳',
       });
@@ -45,8 +51,24 @@ describe('メモの作成・更新の入力のバリデーション（CreateArti
     });
 
     it('id や authorId を送っても受け取らない（クライアントに決めさせない）', () => {
-      expect(schema.parse({ title: 'a', content: '', id: 99, authorId: 2 })).toEqual({ title: 'a', content: '' });
+      const parsed = schema.parse({ title: 'a', content: '', id: 99, authorId: 2 });
+      expect(parsed).not.toHaveProperty('id');
+      expect(parsed).not.toHaveProperty('authorId');
     });
+  });
+
+  it('作成では親のメモを指定できる。指定しなければ一番上の階層（null）', () => {
+    expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: 5 }).parentId).toBe(5);
+    expect(CreateArticleBody.parse({ title: 'a', content: '' }).parentId).toBeNull();
+    expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: null }).parentId).toBeNull();
+  });
+
+  it.each([[0], [-1], [1.5], ['5']])('作成の親のメモの ID が %s ならエラー', (parentId) => {
+    expect(CreateArticleBody.safeParse({ title: 'a', content: '', parentId }).success).toBe(false);
+  });
+
+  it('更新では親のメモを受け取らない（移動は別の API）', () => {
+    expect(UpdateArticleBody.parse({ title: 'a', content: '', parentId: 5 })).not.toHaveProperty('parentId');
   });
 });
 
@@ -61,9 +83,10 @@ describe('URL の /:id のバリデーション（ArticleParams）', () => {
 });
 
 describe('並べ替えの入力のバリデーション（ReorderArticlesBody）', () => {
-  it('ID の配列なら通る（空でもよい：メモが 1 件もないとき）', () => {
-    expect(ReorderArticlesBody.parse({ ids: [3, 1, 2] })).toEqual({ ids: [3, 1, 2] });
-    expect(ReorderArticlesBody.parse({ ids: [] })).toEqual({ ids: [] });
+  it('ID の配列なら通る（空でもよい：メモが 1 件もないとき）。親を指定しなければ一番上の階層（null）', () => {
+    expect(ReorderArticlesBody.parse({ ids: [3, 1, 2] })).toEqual({ parentId: null, ids: [3, 1, 2] });
+    expect(ReorderArticlesBody.parse({ ids: [] })).toEqual({ parentId: null, ids: [] });
+    expect(ReorderArticlesBody.parse({ parentId: 5, ids: [3] })).toEqual({ parentId: 5, ids: [3] });
   });
 
   it('同じ ID が 2 回入っていたらエラー', () => {
@@ -90,5 +113,24 @@ describe('並べ替えの入力のバリデーション（ReorderArticlesBody）
     const ids = [...Array(1001).keys()].map((i) => i + 1);
     expect(ReorderArticlesBody.safeParse({ ids: ids.slice(0, 1000) }).success).toBe(true);
     expect(ReorderArticlesBody.safeParse({ ids }).success).toBe(false);
+  });
+});
+
+describe('移動の入力のバリデーション（MoveArticleBody）', () => {
+  it('親（null なら一番上の階層）と位置なら通る。位置を指定しなければ 0（一番上）', () => {
+    expect(MoveArticleBody.parse({ parentId: 5, index: 2 })).toEqual({ parentId: 5, index: 2 });
+    expect(MoveArticleBody.parse({ parentId: null })).toEqual({ parentId: null, index: 0 });
+  });
+
+  it('親は省略できない（一番上の階層へ動かすときも null を送る。送り忘れで一番上に動かないように）', () => {
+    expect(MoveArticleBody.safeParse({ index: 0 }).success).toBe(false);
+  });
+
+  it.each([
+    { label: '親の ID が 0', body: { parentId: 0 } },
+    { label: '位置が負の数', body: { parentId: null, index: -1 } },
+    { label: '位置が小数', body: { parentId: null, index: 0.5 } },
+  ])('$label ならエラー', ({ body }) => {
+    expect(MoveArticleBody.safeParse(body).success).toBe(false);
   });
 });

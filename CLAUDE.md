@@ -63,9 +63,10 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 
 ### DB（`backend/prisma/schema.prisma`）
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（bcrypt のハッシュ。`AuthService.hashPassword` / `verifyPassword`）, created_at, updated_at
-- `articles`（モデル `Article`）：id, title, content (TEXT。マークダウン), position（サイドバーの並び順。小さいほど上）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)
+- `articles`（モデル `Article`）：id, title, content (TEXT。マークダウン), position（サイドバーの並び順。同じ親の中で、小さいほど上）, parent_id（親のメモ。空なら一番上の階層。→ articles.id, ON DELETE CASCADE）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)・(parent_id)
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
-  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す）、並べ替え `PUT /articles/order`（自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）。どれも認証が必要。新しいメモは一番上（並び順の最小値 − 1）に置く
+  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため。`parentId` を渡すとそのメモの中に作る）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す。中のメモも消える）、並べ替え `PUT /articles/order`（ある親（`parentId`。null なら一番上の階層）の中の自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）、移動 `PUT /articles/:id/move`（`{ parentId, index }`。別の親の中の index 番目へ。自分自身・自分の中のメモへは 400、他人のメモ・ないメモは 404）。どれも認証が必要。新しいメモは同じ親の中の一番上（並び順の最小値 − 1）に置く
+  - 一覧は階層に関係なく全部を返し、画面が `parentId` で木の形に組み立てる（`lib/memoTree.ts`）
   - `ArticleService` は `authorId`（トークンのユーザー ID）で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
 - マイグレーションは `backend/prisma/migrations/`、テストユーザーは `backend/prisma/seed.ts`
@@ -122,7 +123,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
 - フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。React 19 なので、shadcn/ui の部品はそのまま使える（`Button`・`Input`・`AlertDialogOverlay` は React 18 だったときに `React.forwardRef` に直したもので、React 19 でもそのまま動く）
-- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、サイドバーのドラッグは dnd-kit（`components/MemoListItem`）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
+- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、サイドバーの木は `components/MemoTree`（階層ごとに dnd-kit の DndContext を分け、同じ階層の中だけドラッグで並べ替える。別の階層へは「移動」のダイアログ `components/MoveMemoDialog`）、1 行は `components/MemoListItem`、開閉の状態は `hooks/useExpandedMemos.ts`（localStorage）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
@@ -166,3 +167,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-07：別の PC で再開（`node_modules` のボリュームを作り直し、必須・任意の要件がブラウザで動くことを確認）。発表は 2026-12-09。今日の予定：午前はブロックのエディターとマークダウン（`feat/block-editor`。BlockNote、保存はマークダウンの文字列で `content` 列に入れ、API・DB は変えない）、午後は提出物（README の書き直し、ER 図・構成図、テスト方針、改善点）。README には、課題の構成（ルーター・サービス・モデル）とこのリポジトリの場所の対応を載せる（モデルは Prisma に移したので `prisma/schema.prisma`）。明日は発表の準備と予備
 - 2026-12-07（続き）：本文のエディター（BlockNote の shadcn 版）は React 19 向けで、React 18 ではブロックの取っ手のメニューが表示されなかった（2 回押すとブロックが消える）。Next.js 15・React 19 に上げて直した（`params`・`searchParams` が Promise になったので 2 つのページを直した）。frontend の `node_modules` のボリュームは作り直す
 - 2026-12-07（続き 2）：サイドバーのメモをドラッグで並べ替えられるようにした（`feat/sidebar-reorder`）：`articles` に `position` 列（マイグレーション）、`PUT /articles/order`（他人のメモが混ざる・一覧が古いなら 409）、サイドバーは dnd-kit（キーボードでも並べ替えられる）。テストは計 130 件。curl とブラウザで確認済み。このあと、ページの入れ子（`parent_id`）→ セクション分けの順で作る予定。明日の午前は提出物と発表の準備にあてる
+- 2026-12-07（続き 3）：並べ替えをマージ（PR #18・#19）。メモの中にメモを作れるようにした（`feat/nested-pages`）：`articles` に `parent_id`（マイグレーション。親を消すと中のメモも消える）、作成で `parentId`、並べ替えは親ごと、移動 `PUT /articles/:id/move`（自分の中へは 400）。サイドバーは木の形（開閉・＋で中に作る・「…」の移動と削除・←→ で開閉）、エディターの上にパンくず。ドラッグは同じ階層の中だけ（別の階層へのドラッグは改善点）。テストは計 157 件。curl とブラウザで確認済み。次はセクション分け、または提出物
