@@ -199,6 +199,39 @@
           "email"
         ]
       },
+      "UpdateProfileBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "example": "sample"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ChangePasswordBody": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "example": "password"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "example": "newpassword123"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
+      },
       "ListArticlesResponse": {
         "type": "object",
         "properties": {
@@ -701,6 +734,150 @@
         "responses": {
           "200": {
             "description": "成功",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "ログイン中のユーザーの名前を変える",
+        "description": "変えられるのはトークンのユーザー本人だけ。メールアドレスはサインインに使う ID なので変えない",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "変更したユーザー",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/me/password": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "ログイン中のユーザーのパスワードを変える",
+        "description": "今のパスワードが正しいときだけ変える。違えば 400（issues の path は body.currentPassword）。新しいパスワードのルールは登録と同じ",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "パスワードを変えたユーザー（パスワードは返さない）",
             "headers": {
               "Set-Cookie": {
                 "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
