@@ -20,10 +20,14 @@ type MemosContextValue = {
 	sections: Section[] | undefined;
 	// 一覧が取得できなかったときのメッセージ
 	loadError: string;
+	// この画面で削除したメモ（中のメモ・セクションごと消したメモも）の ID
+	// 開いていたメモを消すと、メモの画面へ移る前の一瞬「メモが見つかりません」が出てしまうので、消したメモならそれを出さないために使う
+	removedIds: ReadonlySet<number>;
 	// メモを作り、一覧に足す（親を渡すと、そのメモの中の一番上。渡さなければ、そのセクション（null は「メモ」）の一番上）。作れなかったら undefined
 	createMemo: (parentId?: number | null, sectionId?: number | null) => Promise<Article | undefined>;
-	// エディターで書き換えたタイトル・本文・更新日時を、一覧にも反映する（サイドバーのタイトルがすぐ変わるように）
-	updateMemo: (memo: Article) => void;
+	// エディターで書き換えたタイトル・本文（入力のたび）と、保存して返ってきた更新日時を、一覧にも反映する
+	// （サイドバーのタイトルがすぐ変わり、メモを開き直したときに最新の更新日時が出るように）。渡した項目だけを変える
+	updateMemo: (id: number, changes: Partial<Pick<Article, "title" | "content" | "updatedAt">>) => void;
 	// 一覧から消す（中のメモ（子・孫…）も消す。API の削除も中のメモを一緒に消すため）
 	removeMemo: (id: number) => void;
 	// ある親（null なら、そのセクションの一番上の階層）の中で、ドラッグしたあとの並び順（メモの ID を上から順に）にして、保存する
@@ -47,6 +51,13 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 	const [memos, setMemos] = useState<Article[] | undefined>(undefined);
 	const [sections, setSections] = useState<Section[] | undefined>(undefined);
 	const [loadError, setLoadError] = useState("");
+	const [removedIds, setRemovedIds] = useState<ReadonlySet<number>>(() => new Set());
+
+	// 一覧から消し、消したことを覚えておく
+	const forget = useCallback((ids: Set<number>) => {
+		setRemovedIds((current) => new Set([...current, ...ids]));
+		setMemos((current) => current?.filter((item) => !ids.has(item.id)));
+	}, []);
 
 	// メモとセクションの一覧を取得する（API がサイドバーの並び順で返す。メモは本文も入っているので、開くときに取り直さない）
 	const load = useCallback(
@@ -85,23 +96,16 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 	);
 
 	// 親や並び順は、エディターが開いている間にサイドバーで変わることがあるので、エディターの持っている古い値で上書きしない
-	const updateMemo = useCallback((memo: Article) => {
-		setMemos((current) =>
-			current?.map((item) =>
-				item.id === memo.id
-					? { ...item, title: memo.title, content: memo.content, updatedAt: memo.updatedAt }
-					: item,
-			),
-		);
+	const updateMemo = useCallback((id: number, changes: Partial<Pick<Article, "title" | "content" | "updatedAt">>) => {
+		setMemos((current) => current?.map((item) => (item.id === id ? { ...item, ...changes } : item)));
 	}, []);
 
-	const removeMemo = useCallback((id: number) => {
-		setMemos((current) => {
-			if (!current) return current;
-			const removed = descendantIdsOf(current, id).add(id);
-			return current.filter((item) => !removed.has(item.id));
-		});
-	}, []);
+	const removeMemo = useCallback(
+		(id: number) => {
+			if (memos) forget(descendantIdsOf(memos, id).add(id));
+		},
+		[memos, forget],
+	);
 
 	// 並べ替え・移動で、保存がうまくいかなかったときの共通の扱い
 	// 409・404・400：別のタブで変わったなどで、この画面の一覧が古い・動かせない。理由を出して、一覧を取り直す
@@ -209,14 +213,10 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 			if (!response.ok && response.status !== 404) return false;
 			setSections((current) => current?.filter((item) => item.id !== id));
 			// 中のメモ（子・孫も）は、DB でも一緒に消えている
-			setMemos((current) => {
-				if (!current) return current;
-				const removed = sectionMemoIdsOf(current, id);
-				return current.filter((item) => !removed.has(item.id));
-			});
+			if (memos) forget(sectionMemoIdsOf(memos, id));
 			return true;
 		},
-		[api],
+		[api, memos, forget],
 	);
 
 	const reorderSections = useCallback(
@@ -250,6 +250,7 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 				memos,
 				sections,
 				loadError,
+				removedIds,
 				createMemo,
 				updateMemo,
 				removeMemo,

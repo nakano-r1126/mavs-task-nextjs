@@ -21,6 +21,7 @@ import { FileTextIcon, LinkIcon } from "lucide-react";
 import { sectionIdsOf, useMemos } from "@/app/contexts/memos";
 import { titleOf } from "@/app/lib/format";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
+import PageLinkMenu, { type PageLinkItem } from "./PageLinkMenu";
 import { pageLinkSpec } from "./pageLink";
 
 /**
@@ -127,8 +128,9 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	};
 
 	// 「@」のメニュー：ほかのメモへのリンクを入れる。サイドバーと同じ順に並べ、親のタイトルも小さく出す（同じタイトルのメモを見分けるため）
-	const pageLinkItems = (): DefaultReactSuggestionItem[] =>
+	const pageLinkItems = (): PageLinkItem[] =>
 		flattenTree(memos ?? [], sectionIdsOf(sections)).map((memo) => ({
+			memoId: memo.id,
 			title: titleOf(memo),
 			subtext: ancestorsOf(memos ?? [], memo.id).map(titleOf).join(" / ") || undefined,
 			icon: <FileTextIcon className="size-4" />,
@@ -178,9 +180,12 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 						)
 					}
 				/>
-				<SuggestionMenuController
+				{/* 項目の型（メモの ID を持つ）を BlockNote に伝える */}
+				<SuggestionMenuController<(query: string) => Promise<PageLinkItem[]>>
 					triggerCharacter="@"
 					getItems={async (query) => filterSuggestionItems(pageLinkItems(), query)}
+					// 同じタイトルのメモがあっても困らないよう、メモの ID を key にしたメニューで描く
+					suggestionMenuComponent={PageLinkMenu}
 				/>
 			</BlockNoteView>
 		</div>
