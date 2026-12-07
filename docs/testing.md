@@ -33,9 +33,11 @@ flowchart TB
 
 `SectionService` も対象にしたのは、セクションを消すと中のメモも消える（CASCADE）ので、他人のセクションを消せると他人のメモまで消えてしまうため。
 
+`YoutubeService` も対象にした。サーバーが外へ取りに行く先が決まった場所だけであることは、SSRF を防ぐいちばん大事なルールなので、`fetch` をモックにして確かめる（本物の YouTube には取りに行かない）。
+
 `UserService` のパスワードの変更も、同じ理由で対象にした（今のパスワードを確かめずに変えられると、ログインしたままの画面から、ほかの人がアカウントを乗っ取れてしまう）。
 
-## テストの一覧（計 230 件）
+## テストの一覧（計 254 件）
 
 | ファイル | 種類 | 件数 | 主な内容 |
 |---|---|---|---|
@@ -47,11 +49,13 @@ flowchart TB
 | `services/articles/ArticleService.test.ts` | 単体（例外） | 38 | 他人のメモに触れない・自分の中へ動かせない・並び順の計算 |
 | `services/sections/SectionService.test.ts` | 単体（例外） | 15 | 他人のセクションに触れない・並べ替えの 409 |
 | `services/users/UserService.test.ts` | 単体（例外） | 3 | 今のパスワードが正しいときだけパスワードを変え、ハッシュで保存する |
+| `services/youtube/YoutubeService.test.ts` | 単体（例外） | 19 | 取りに行く先が決まった 2 か所だけ・転送をたどらない、ID の形が違えば取りに行かない、大きすぎる・形が違う・JPEG でない返事、覚えておく |
 | `app.test.ts` | API | 4 | CORS（許可したオリジンだけ）、どのルートにも合わなければ 404 |
 | `routes/auth/auth.router.test.ts` | API | 6 | サインイン（Cookie で返し、本文にトークンを入れない・401・400）、サインアウト |
 | `routes/users/users.router.test.ts` | API | 15 | ユーザー登録（201・Cookie・409）、`GET /users/me`、名前・パスワードの変更（トークンのユーザーだけ・メールアドレスは受け取らない・400） |
 | `routes/articles/articles.router.test.ts` | API | 27 | メモの API の認証・ステータス・本文の形・`/order` と `/:id` の取り違え |
 | `routes/sections/sections.router.test.ts` | API | 14 | セクションの API の認証・ステータス・本文の形 |
+| `routes/youtube/youtube.router.test.ts` | API | 5 | 動画の API の認証・ID の形・本文の形・404 と 502 |
 
 （パスは `backend/src/` から。テストは対象のファイルの隣に置く）
 
