@@ -2,6 +2,7 @@
 import LoginGateMessage from "@/app/components/LoginGateMessage";
 import Sidebar from "@/app/components/Sidebar";
 import { MemosProvider } from "@/app/contexts/memos";
+import { usePreventPageSelectAll } from "@/app/hooks/usePreventPageSelectAll";
 import { useRequireLogin } from "@/app/hooks/useRequireLogin";
 
 /**
@@ -10,6 +11,8 @@ import { useRequireLogin } from "@/app/hooks/useRequireLogin";
  */
 export default function MemosLayout({ children }: { children: React.ReactNode }) {
 	const gate = useRequireLogin();
+	// サイドバーの余白などで ⌘A を押しても、画面全体が選ばれないようにする
+	usePreventPageSelectAll();
 	if (gate.status !== "ready") return <LoginGateMessage gate={gate} />;
 
 	return (
