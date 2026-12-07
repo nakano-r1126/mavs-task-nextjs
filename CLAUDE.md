@@ -45,7 +45,7 @@ docs/api/   openapi.json（zod から生成した API 仕様。コミットす�
 | サービス | `backend/src/services/<機能>/<機能>Service.ts` | ビジネスロジック。DB の CRUD。見つからないときなどは例外（`error.exceptions.ts`）を投げる |
 | DB のスキーマ | `backend/prisma/schema.prisma` | テーブル定義（Prisma）。マイグレーションと型はここから生成する。サービスは `src/db/prisma.ts` の `prisma` で DB を使う |
 
-ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`）。
+ルーターは `backend/src/routes/index.ts` でまとめて登録する（`/auth`、`/users`、`/articles`、`/sections`）。
 
 #### ルーターの書き方（`routes/apiRouter.ts`）
 - `createApiRouter({ basePath, tag })` でルーターを作り、`route({ method, path, summary, request, response, ... }, handler)` で API を足す。1 つの定義から、Express のルートと OpenAPI の定義の両方が登録される（コードとドキュメントがずれない）
@@ -63,9 +63,11 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 
 ### DB（`backend/prisma/schema.prisma`）
 - `users`（モデル `User`）：id, name, email (UNIQUE), password（bcrypt のハッシュ。`AuthService.hashPassword` / `verifyPassword`）, created_at, updated_at
-- `articles`（モデル `Article`）：id, title, content (TEXT。BlockNote のブロックの JSON の文字列。前に保存したメモはマークダウンのことがあり、画面はどちらも読める), position（サイドバーの並び順。同じ親の中で、小さいほど上）, parent_id（親のメモ。空なら一番上の階層。→ articles.id, ON DELETE CASCADE）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)・(parent_id)
+- `articles`（モデル `Article`）：id, title, content (TEXT。BlockNote のブロックの JSON の文字列。前に保存したメモはマークダウンのことがあり、画面はどちらも読める), position（サイドバーの並び順。同じ親の中で、小さいほど上）, parent_id（親のメモ。空なら一番上の階層。→ articles.id, ON DELETE CASCADE）, section_id（サイドバーのセクション。一番上の階層のメモにだけ入れ、中のメモはいつも空で親についていく。空なら「メモ」。→ sections.id, ON DELETE CASCADE）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position, created_at DESC)・(parent_id)・(section_id)
+- `sections`（モデル `Section`）：id, name, position（並び順。小さいほど上。新しいセクションは一番下）, author_id (→ users.id, ON DELETE CASCADE), created_at, updated_at。インデックス (author_id, position)。サイドバーの一番上の「メモ」は行を持たない決まった置き場所（`section_id` が空のメモ）
+  - API：一覧 `GET /sections`（`{ items: [...] }`）、作成 `POST /sections`（201）、名前の変更 `PUT /sections/:id`、並べ替え `PUT /sections/order`（自分のセクションの ID を上から順にすべて。一致しなければ 409）、削除 `DELETE /sections/:id`（中のメモも消える）。どれも認証が必要。`SectionService` も `authorId` で絞り込み、他人のものは 404
 - **メモは `articles` テーブルに保存する**（API も `/articles`）
-  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため。`parentId` を渡すとそのメモの中に作る）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す。中のメモも消える）、並べ替え `PUT /articles/order`（ある親（`parentId`。null なら一番上の階層）の中の自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）、移動 `PUT /articles/:id/move`（`{ parentId, index }`。別の親の中の index 番目へ。自分自身・自分の中のメモへは 400、他人のメモ・ないメモは 404）。どれも認証が必要。新しいメモは同じ親の中の一番上（並び順の最小値 − 1）に置く
+  - API：一覧 `GET /articles`（`{ items: [...] }` で返す。並び順（position）の順で、同じなら作成日時の新しい順。更新日時の順だと自動保存のたびに並びが動くため）、1 件 `GET /articles/:id`、作成 `POST /articles`（201。タイトルは空でもよい。「新しいメモ」を押した瞬間に作るため。`parentId` を渡すとそのメモの中に作る。`sectionId` を渡すと、そのセクションの一番上の階層に作る）、更新 `PUT /articles/:id`（タイトルと本文を置き換え）、削除 `DELETE /articles/:id`（消したメモを返す。中のメモも消える）、並べ替え `PUT /articles/order`（ある親（`parentId`。null なら `sectionId` のセクションの一番上の階層）の中の自分のメモの ID を上から順にすべて送る。一致しなければ 409 で何も変えない。更新日時は変えない）、移動 `PUT /articles/:id/move`（`{ parentId, sectionId, index }`。別の親（またはセクションの一番上の階層）の中の index 番目へ。自分自身・自分の中のメモへは 400、他人のメモ・ないメモは 404）。どれも認証が必要。新しいメモは同じ親の中の一番上（並び順の最小値 − 1）に置く
   - 一覧は階層に関係なく全部を返し、画面が `parentId` で木の形に組み立てる（`lib/memoTree.ts`）
   - `ArticleService` は `authorId`（トークンのユーザー ID）で絞り込む。他人のメモ・存在しないメモは、どちらも 404
 - コードでは `User` / `authorId` のように呼び、DB の名前（`users` / `author_id`）は `@@map` / `@map` で対応させる
@@ -98,7 +100,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
   - **API テスト**（supertest）：HTTP の動き。`createApp()`（`src/app.ts`）にリクエストを送り、ルート → `handle()` → スキーマ → 認証 → Cookie のつながり、ステータス、本文の形を確かめる。サービスは `vi.mock` でモックにする（DB は使わない）。バリデーションは代表の 1 つだけ（細部は単体テスト）
   - **E2E**（Playwright、これから）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行）
   - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
-  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
+  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
 - テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
@@ -123,7 +125,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
 - フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。React 19 なので、shadcn/ui の部品はそのまま使える（`Button`・`Input`・`AlertDialogOverlay` は React 18 だったときに `React.forwardRef` に直したもので、React 19 でもそのまま動く）
-- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、サイドバーの木は `components/MemoTree`（階層ごとに dnd-kit の DndContext を分け、同じ階層の中だけドラッグで並べ替える。別の階層へは「移動」のダイアログ `components/MoveMemoDialog`）、1 行は `components/MemoListItem`、開閉の状態は `hooks/useExpandedMemos.ts`（localStorage）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
+- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモとセクションの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、セクションの見出しは `components/SectionHeading`、サイドバーの木は `components/MemoTree`（階層ごとに dnd-kit の DndContext を分け、同じ階層の中だけドラッグで並べ替える。別の階層へは「移動」のダイアログ `components/MoveMemoDialog`）、1 行は `components/MemoListItem`、開閉の状態は `hooks/useExpandedMemos.ts`（localStorage）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
@@ -170,3 +172,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-07（続き 3）：並べ替えをマージ（PR #18・#19）。メモの中にメモを作れるようにした（`feat/nested-pages`）：`articles` に `parent_id`（マイグレーション。親を消すと中のメモも消える）、作成で `parentId`、並べ替えは親ごと、移動 `PUT /articles/:id/move`（自分の中へは 400）。サイドバーは木の形（開閉・＋で中に作る・「…」の移動と削除・←→ で開閉）、エディターの上にパンくず。ドラッグは同じ階層の中だけ（別の階層へのドラッグは改善点）。テストは計 157 件。curl とブラウザで確認済み。次はセクション分け、または提出物
 - 2026-12-07（続き 4）：入れ子をコミット（`feat/nested-pages`。まだ push していない）。本文の保存を、マークダウンからブロックの JSON に変えた（`feat/json-content`）：マークダウンへの書き出しでは中のブロック（Tab の字下げ）が消えるため。DB と API の形は変えず、前のマークダウンのメモも読める。色・下線・配置・折りたたみ・表を使えるようにした（画像などと絵文字は外部から読み込むので外したまま）。テストは計 159 件。ブラウザで、入れ子・色・折りたたみが開き直しても残ることを確認済み。次はページへのリンク、またはセクション分け、または提出物
 - 2026-12-07（続き 5）：本文の JSON 保存をコミット（`feat/json-content`）。本文の中に、ほかのメモへのリンクを入れられるようにした（`feat/page-links`）：`@` を打つか「/」→「ページへのリンク」でメモを選ぶ。保存はリンク先の ID だけで、タイトルは一覧から引く（名前を変えても追従。消したメモは「削除されたメモ」）。API・DB の変更なし。ブラウザで確認済み。次はサイドバーのセクション分け（「メモ」以外の見出しを足す）、そのあと提出物
+- 2026-12-07（続き 6）：ページへのリンクをマージ（PR #20・#21・#22 に分けた）。サイドバーにセクション（「メモ」以外の見出し）を足した（`feat/sections`）：`sections` テーブルと `articles.section_id`（一番上の階層のメモだけ。マイグレーション）、`/sections` の API（一覧・作成・名前の変更・並べ替え・削除。消すと中のメモも消える）、メモの作成・並べ替え・移動にセクションを足した。画面は、見出しの「…」（名前を変更・上へ・下へ・削除）と ＋、「セクションを追加」、移動のダイアログにセクション。テストは計 215 件。curl とブラウザで確認済み。次はお気に入り（別の PR）、そのあと提出物

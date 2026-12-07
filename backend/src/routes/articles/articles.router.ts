@@ -59,7 +59,8 @@ route(
     method: 'post',
     path: '/',
     summary: 'メモを作成する',
-    description: 'parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。同じ親の中の一番上に置く',
+    description:
+      'parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。一番上の階層に作るときは sectionId でセクションを選ぶ（null なら「メモ」。自分のセクションでなければ 404）。同じ場所の中の一番上に置く',
     auth: true,
     request: { body: CreateArticleBody },
     response: ArticleResponse,
@@ -80,7 +81,7 @@ route(
     path: '/order',
     summary: '自分のメモを並べ替える（同じ親の中で）',
     description:
-      'ある親の中（parentId。null なら一番上の階層）の自分のメモの ID を、上から順にすべて送る。送った ID がその親の中の自分のメモと一致しない（一部だけ・他人のメモ・別の親のメモ・一覧が古い）ときは 409 で、何も変えない',
+      'ある親の中（parentId。null なら一番上の階層で、sectionId のセクションの中）の自分のメモの ID を、上から順にすべて送る。送った ID がその場所の自分のメモと一致しない（一部だけ・他人のメモ・別の場所のメモ・一覧が古い）ときは 409 で、何も変えない',
     auth: true,
     request: { body: ReorderArticlesBody },
     response: ListArticlesResponse,
@@ -115,9 +116,9 @@ route(
   {
     method: 'put',
     path: '/:id/move',
-    summary: '自分のメモを、別のメモの中（または一番上の階層）へ移動する',
+    summary: '自分のメモを、別のメモの中（または、あるセクションの一番上の階層）へ移動する',
     description:
-      'parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら一番上の階層。動かすメモ・移動先が自分のメモでなければ 404、自分自身や自分の中のメモの下へは 400',
+      'parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら、sectionId のセクション（null なら「メモ」）の一番上の階層。動かすメモ・移動先が自分のものでなければ 404、自分自身や自分の中のメモの下へは 400',
     auth: true,
     request: { params: ArticleParams, body: MoveArticleBody },
     response: ListArticlesResponse,

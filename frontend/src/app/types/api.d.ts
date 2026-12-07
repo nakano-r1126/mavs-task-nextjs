@@ -338,7 +338,7 @@ export interface paths {
         put?: never;
         /**
          * メモを作成する
-         * @description parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。同じ親の中の一番上に置く
+         * @description parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。一番上の階層に作るときは sectionId でセクションを選ぶ（null なら「メモ」。自分のセクションでなければ 404）。同じ場所の中の一番上に置く
          */
         post: {
             parameters: {
@@ -624,7 +624,7 @@ export interface paths {
         get?: never;
         /**
          * 自分のメモを並べ替える（同じ親の中で）
-         * @description ある親の中（parentId。null なら一番上の階層）の自分のメモの ID を、上から順にすべて送る。送った ID がその親の中の自分のメモと一致しない（一部だけ・他人のメモ・別の親のメモ・一覧が古い）ときは 409 で、何も変えない
+         * @description ある親の中（parentId。null なら一番上の階層で、sectionId のセクションの中）の自分のメモの ID を、上から順にすべて送る。送った ID がその場所の自分のメモと一致しない（一部だけ・他人のメモ・別の場所のメモ・一覧が古い）ときは 409 で、何も変えない
          */
         put: {
             parameters: {
@@ -704,8 +704,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * 自分のメモを、別のメモの中（または一番上の階層）へ移動する
-         * @description parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら一番上の階層。動かすメモ・移動先が自分のメモでなければ 404、自分自身や自分の中のメモの下へは 400
+         * 自分のメモを、別のメモの中（または、あるセクションの一番上の階層）へ移動する
+         * @description parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら、sectionId のセクション（null なら「メモ」）の一番上の階層。動かすメモ・移動先が自分のものでなければ 404、自分自身や自分の中のメモの下へは 400
          */
         put: {
             parameters: {
@@ -773,6 +773,354 @@ export interface paths {
         };
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 自分のセクションの一覧を取得する
+         * @description サイドバーの並び順で返す。一番上の「メモ」（sectionId が null のメモの置き場所）は含まない
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 成功 */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListSectionsResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * セクションを作成する
+         * @description 一番下に置く
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["CreateSectionBody"];
+                };
+            };
+            responses: {
+                /** @description 作成したセクション */
+                201: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SectionResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sections/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 自分のセクションを並べ替える
+         * @description 自分のセクションの ID を、上から順にすべて送る。一致しない（一部だけ・他人のもの・一覧が古い）ときは 409 で、何も変えない
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ReorderSectionsBody"];
+                };
+            };
+            responses: {
+                /** @description 並べ替えたあとの一覧 */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListSectionsResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description すでに存在する */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 自分のセクションの名前を変える */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateSectionBody"];
+                };
+            };
+            responses: {
+                /** @description 変更したセクション */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SectionResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 見つからない（他人のデータを含む） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * 自分のセクションを削除する
+         * @description 中のメモ（子・孫も）も一緒に削除する
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 削除したセクション */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SectionResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 見つからない（他人のデータを含む） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -869,6 +1217,11 @@ export interface components {
              */
             parentId: number | null;
             /**
+             * @description セクションの ID。null なら一番上の「メモ」。中のメモ（親のあるメモ）はいつも null（親のセクションに入る）
+             * @example null
+             */
+            sectionId: number | null;
+            /**
              * Format: date-time
              * @example 2026-12-04T10:00:00.000Z
              */
@@ -893,6 +1246,12 @@ export interface components {
              * @example null
              */
             parentId: number | null;
+            /**
+             * @description セクションの ID。null なら一番上の「メモ」。中のメモ（親のあるメモ）はいつも null（親のセクションに入る）
+             * @default null
+             * @example null
+             */
+            sectionId: number | null;
         };
         ReorderArticlesBody: {
             /**
@@ -901,6 +1260,12 @@ export interface components {
              * @example null
              */
             parentId: number | null;
+            /**
+             * @description セクションの ID。null なら一番上の「メモ」。中のメモ（親のあるメモ）はいつも null（親のセクションに入る）
+             * @default null
+             * @example null
+             */
+            sectionId: number | null;
             /**
              * @description その親の中の、自分のメモの ID を、上から順にすべて並べたもの
              * @example [
@@ -927,11 +1292,54 @@ export interface components {
              */
             parentId: number | null;
             /**
+             * @description セクションの ID。null なら一番上の「メモ」。中のメモ（親のあるメモ）はいつも null（親のセクションに入る）
+             * @default null
+             * @example null
+             */
+            sectionId: number | null;
+            /**
              * @description 動かした先の親の中での位置（0 が一番上）。子の数より大きければ一番下
              * @default 0
              * @example 0
              */
             index: number;
+        };
+        ListSectionsResponse: {
+            items: components["schemas"]["SectionResponse"][];
+        };
+        SectionResponse: {
+            /** @example 1 */
+            id: number;
+            /** @example 仕事 */
+            name: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-07T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-07T10:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        CreateSectionBody: {
+            /** @example 仕事 */
+            name: string;
+        };
+        ReorderSectionsBody: {
+            /**
+             * @description 自分のセクションの ID を、上から順にすべて並べたもの
+             * @example [
+             *       2,
+             *       1
+             *     ]
+             */
+            ids: number[];
+        };
+        UpdateSectionBody: {
+            /** @example 仕事 */
+            name: string;
         };
     };
     responses: never;

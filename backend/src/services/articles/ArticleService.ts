@@ -21,6 +21,7 @@ const toArticleData = (row: Article): ArticleData => ({
   title: row.title,
   content: row.content,
   parentId: row.parentId,
+  sectionId: row.sectionId,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
@@ -67,6 +68,15 @@ class ArticleService {
   }
 
   /**
+   * 自分のセクションであることを確かめる（null は「メモ」なので確かめない）。他人のセクション・ないセクションは 404
+   */
+  private async checkSection(payload: TokenPayload | undefined, sectionId: number | null, message: string) {
+    if (sectionId === null) return;
+    const section = await prisma.section.findFirst({ where: { id: sectionId, authorId: this.userIdOf(payload) } });
+    if (!section) throw new NotFoundException(message);
+  }
+
+  /**
    * 一覧。階層に関係なく自分のメモをすべて、サイドバーの並び順で返す（木の形には画面で組み立てる。親の ID で、同じ親の子を集めればよい）
    */
   async list(payload: TokenPayload | undefined): Promise<ArticleData[]> {
@@ -87,16 +97,22 @@ class ArticleService {
   /**
    * 作成。作者はトークンのユーザーにする（クライアントには決めさせない）
    * 親のメモを渡したら、その中に作る。親は自分のメモでなければならない（他人のメモ・ないメモは 404）
+   * 一番上の階層に作るときは、渡されたセクションに入れる（自分のセクションでなければ 404）。中のメモは親についていくので、セクションは持たない
    */
   async create(payload: TokenPayload | undefined, input: ArticleInput): Promise<ArticleData> {
     const authorId = this.userIdOf(payload);
     const { parentId } = input;
+    const sectionId = parentId === null ? input.sectionId : null;
     if (parentId !== null) await this.findOwned(payload, parentId, '親のメモが見つかりません');
-    // 同じ親の中の一番上に置く：並び順の一番小さい値より 1 小さくする（ほかに子がなければ 0）
-    const { _min } = await prisma.article.aggregate({ where: { authorId, parentId }, _min: { position: true } });
+    await this.checkSection(payload, sectionId, 'セクションが見つかりません');
+    // 同じ親（一番上の階層なら同じセクション）の中の一番上に置く：並び順の一番小さい値より 1 小さくする（ほかになければ 0）
+    const { _min } = await prisma.article.aggregate({
+      where: { authorId, parentId, sectionId },
+      _min: { position: true },
+    });
     const position = _min.position === null ? 0 : _min.position - 1;
     const row = await prisma.article.create({
-      data: { title: input.title, content: input.content, position, parentId, authorId },
+      data: { title: input.title, content: input.content, position, parentId, sectionId, authorId },
     });
     return toArticleData(row);
   }
@@ -119,8 +135,10 @@ class ArticleService {
    * 409 にして、何も変えない（他人のメモが混ざっていても、存在しないメモと同じ答えにする）
    */
   async reorder(payload: TokenPayload | undefined, input: ReorderInput): Promise<ArticleData[]> {
+    // 一番上の階層ならセクションごと。中のメモはセクションを持たない（null）
+    const sectionId = input.parentId === null ? input.sectionId : null;
     const rows = await prisma.article.findMany({
-      where: { ...this.ownedBy(payload), parentId: input.parentId },
+      where: { ...this.ownedBy(payload), parentId: input.parentId, sectionId },
       select: { id: true, position: true, updatedAt: true },
     });
     const owned = new Map(rows.map((row) => [row.id, row]));
@@ -140,16 +158,17 @@ class ArticleService {
   }
 
   /**
-   * 移動。メモを、別の親の下（parentId が null なら一番上の階層）の、指定した位置へ動かして、新しい一覧を返す
+   * 移動。メモを、別の親の下（parentId が null なら、sectionId のセクションの一番上の階層）の、指定した位置へ動かして、新しい一覧を返す
    * 動かした先の兄弟の並び順は 0, 1, 2… と振り直す（変わるものだけを書き換える）。並べ替えと同じく、更新日時は変えない
-   * - 動かすメモ・動かした先の親が、自分のメモでなければ 404
+   * - 動かすメモ・動かした先の親・セクションが、自分のものでなければ 404
+   * - 中のメモへ動かすと、セクションは持たなくなる（親についていく）
    * - 自分自身や、自分の中のメモ（子・孫…）の下へは動かせない（親子が輪になって、どこからもたどれなくなるため）。400
    */
   async move(payload: TokenPayload | undefined, id: number, input: MoveInput): Promise<ArticleData[]> {
     // 自分のメモを全部読む（親をたどるのと、動かした先の兄弟を並べるのに使う）
     const rows = await prisma.article.findMany({
       where: this.ownedBy(payload),
-      select: { id: true, parentId: true, position: true, updatedAt: true },
+      select: { id: true, parentId: true, sectionId: true, position: true, updatedAt: true },
       orderBy: listOrder,
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -157,6 +176,8 @@ class ArticleService {
     if (!target) throw new NotFoundException('メモが見つかりません');
 
     const { parentId } = input;
+    const sectionId = parentId === null ? input.sectionId : null;
+    await this.checkSection(payload, sectionId, '移動先のセクションが見つかりません');
     if (parentId !== null) {
       if (!byId.has(parentId)) throw new NotFoundException('移動先のメモが見つかりません');
       // 動かした先の親から上へたどり、動かすメモに行き当たったら、自分の中へ動かそうとしている
@@ -171,18 +192,19 @@ class ArticleService {
       }
     }
 
-    // 動かした先の兄弟（動かすメモを除く）の、指定した位置に差し込む
-    const siblings = rows.filter((row) => row.parentId === parentId && row.id !== id);
+    // 動かした先の兄弟（同じ親・同じセクションの、動かすメモを除くメモ）の、指定した位置に差し込む
+    const siblings = rows.filter((row) => row.parentId === parentId && row.sectionId === sectionId && row.id !== id);
     siblings.splice(Math.min(input.index, siblings.length), 0, target);
 
-    // 並び順か親が変わるメモだけを、まとめて（トランザクションで）書き換える
+    // 並び順か、親・セクションが変わるメモだけを、まとめて（トランザクションで）書き換える
     const changes = siblings.flatMap((row, position) => {
       const moved = row.id === id;
-      if (row.position === position && (!moved || row.parentId === parentId)) return [];
+      const placeChanged = row.parentId !== parentId || row.sectionId !== sectionId;
+      if (row.position === position && (!moved || !placeChanged)) return [];
       return [
         prisma.article.update({
           where: { id: row.id },
-          data: { position, ...(moved && { parentId }), updatedAt: row.updatedAt },
+          data: { position, ...(moved && { parentId, sectionId }), updatedAt: row.updatedAt },
         }),
       ];
     });

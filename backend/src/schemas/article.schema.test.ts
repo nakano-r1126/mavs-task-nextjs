@@ -66,6 +66,9 @@ describe('メモの作成・更新の入力のバリデーション（CreateArti
     expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: 5 }).parentId).toBe(5);
     expect(CreateArticleBody.parse({ title: 'a', content: '' }).parentId).toBeNull();
     expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: null }).parentId).toBeNull();
+    // セクションは、指定しなければ「メモ」（null）
+    expect(CreateArticleBody.parse({ title: 'a', content: '' }).sectionId).toBeNull();
+    expect(CreateArticleBody.parse({ title: 'a', content: '', sectionId: 7 }).sectionId).toBe(7);
   });
 
   it.each([[0], [-1], [1.5], ['5']])('作成の親のメモの ID が %s ならエラー', (parentId) => {
@@ -89,9 +92,10 @@ describe('URL の /:id のバリデーション（ArticleParams）', () => {
 
 describe('並べ替えの入力のバリデーション（ReorderArticlesBody）', () => {
   it('ID の配列なら通る（空でもよい：メモが 1 件もないとき）。親を指定しなければ一番上の階層（null）', () => {
-    expect(ReorderArticlesBody.parse({ ids: [3, 1, 2] })).toEqual({ parentId: null, ids: [3, 1, 2] });
-    expect(ReorderArticlesBody.parse({ ids: [] })).toEqual({ parentId: null, ids: [] });
-    expect(ReorderArticlesBody.parse({ parentId: 5, ids: [3] })).toEqual({ parentId: 5, ids: [3] });
+    expect(ReorderArticlesBody.parse({ ids: [3, 1, 2] })).toEqual({ parentId: null, sectionId: null, ids: [3, 1, 2] });
+    expect(ReorderArticlesBody.parse({ ids: [] })).toEqual({ parentId: null, sectionId: null, ids: [] });
+    expect(ReorderArticlesBody.parse({ parentId: 5, ids: [3] })).toEqual({ parentId: 5, sectionId: null, ids: [3] });
+    expect(ReorderArticlesBody.parse({ sectionId: 7, ids: [3] })).toEqual({ parentId: null, sectionId: 7, ids: [3] });
   });
 
   it('同じ ID が 2 回入っていたらエラー', () => {
@@ -123,8 +127,9 @@ describe('並べ替えの入力のバリデーション（ReorderArticlesBody）
 
 describe('移動の入力のバリデーション（MoveArticleBody）', () => {
   it('親（null なら一番上の階層）と位置なら通る。位置を指定しなければ 0（一番上）', () => {
-    expect(MoveArticleBody.parse({ parentId: 5, index: 2 })).toEqual({ parentId: 5, index: 2 });
-    expect(MoveArticleBody.parse({ parentId: null })).toEqual({ parentId: null, index: 0 });
+    expect(MoveArticleBody.parse({ parentId: 5, index: 2 })).toEqual({ parentId: 5, sectionId: null, index: 2 });
+    expect(MoveArticleBody.parse({ parentId: null })).toEqual({ parentId: null, sectionId: null, index: 0 });
+    expect(MoveArticleBody.parse({ parentId: null, sectionId: 7 })).toEqual({ parentId: null, sectionId: 7, index: 0 });
   });
 
   it('親は省略できない（一番上の階層へ動かすときも null を送る。送り忘れで一番上に動かないように）', () => {
@@ -133,6 +138,7 @@ describe('移動の入力のバリデーション（MoveArticleBody）', () => {
 
   it.each([
     { label: '親の ID が 0', body: { parentId: 0 } },
+    { label: 'セクションの ID が 0', body: { parentId: null, sectionId: 0 } },
     { label: '位置が負の数', body: { parentId: null, index: -1 } },
     { label: '位置が小数', body: { parentId: null, index: 0.5 } },
   ])('$label ならエラー', ({ body }) => {

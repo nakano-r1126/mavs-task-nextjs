@@ -34,6 +34,7 @@ const memo = {
   title: '買い物リスト',
   content: '牛乳',
   parentId: null,
+  sectionId: null,
   createdAt: '2026-12-05T10:00:00.000Z',
   updatedAt: '2026-12-05T10:00:00.000Z',
 };
@@ -136,7 +137,7 @@ describe('POST /articles', () => {
     expect(response.body).toEqual(memo);
     expect(articleService.create).toHaveBeenCalledWith(
       { userId: 1 },
-      { title: '買い物リスト', content: '牛乳', parentId: null }
+      { title: '買い物リスト', content: '牛乳', parentId: null, sectionId: null }
     );
   });
 
@@ -145,7 +146,10 @@ describe('POST /articles', () => {
 
     await request(app).post('/articles').set('Cookie', cookie).send({ title: 'a', content: '', authorId: 2 });
 
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: 'a', content: '', parentId: null });
+    expect(articleService.create).toHaveBeenCalledWith(
+      { userId: 1 },
+      { title: 'a', content: '', parentId: null, sectionId: null }
+    );
   });
 
   it('タイトルが空でも作れる（「新しいメモ」を押した瞬間に作るため）', async () => {
@@ -154,7 +158,10 @@ describe('POST /articles', () => {
     const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: '' });
 
     expect(response.status).toBe(201);
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '', parentId: null });
+    expect(articleService.create).toHaveBeenCalledWith(
+      { userId: 1 },
+      { title: '', content: '', parentId: null, sectionId: null }
+    );
   });
 
   it('親のメモを指定すると、その ID をサービスに渡す。親が見つからない（他人のメモ）なら 404', async () => {
@@ -163,9 +170,12 @@ describe('POST /articles', () => {
     const response = await request(app)
       .post('/articles')
       .set('Cookie', cookie)
-      .send({ title: '', content: '', parentId: 9 });
+      .send({ title: '', content: '', parentId: 9, sectionId: null });
 
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '', parentId: 9 });
+    expect(articleService.create).toHaveBeenCalledWith(
+      { userId: 1 },
+      { title: '', content: '', parentId: 9, sectionId: null }
+    );
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ message: '親のメモが見つかりません' });
   });
@@ -225,7 +235,7 @@ describe('PUT /articles/order', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ items: [memo] });
-    expect(articleService.reorder).toHaveBeenCalledWith({ userId: 1 }, { parentId: null, ids: [5] });
+    expect(articleService.reorder).toHaveBeenCalledWith({ userId: 1 }, { parentId: null, sectionId: null, ids: [5] });
     expect(articleService.update).not.toHaveBeenCalled();
   });
 
@@ -253,11 +263,11 @@ describe('PUT /articles/:id/move', () => {
     const response = await request(app)
       .put('/articles/5/move')
       .set('Cookie', cookie)
-      .send({ parentId: 3, index: 1 });
+      .send({ parentId: 3, sectionId: 2, index: 1 });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ items: [memo] });
-    expect(articleService.move).toHaveBeenCalledWith({ userId: 1 }, 5, { parentId: 3, index: 1 });
+    expect(articleService.move).toHaveBeenCalledWith({ userId: 1 }, 5, { parentId: 3, sectionId: 2, index: 1 });
     expect(articleService.update).not.toHaveBeenCalled();
   });
 
