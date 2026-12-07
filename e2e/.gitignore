@@ -1,0 +1,4 @@
+node_modules/
+# 実行のたびに作り直す、結果のレポートと失敗したときの記録
+playwright-report/
+test-results/
