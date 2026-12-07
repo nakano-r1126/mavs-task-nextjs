@@ -859,11 +859,8 @@ export interface components {
             /** @example 買い物リスト */
             title: string;
             /**
-             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
-             * @example # 買い物
-             *
-             *     * [ ] 牛乳
-             *     * [x] 卵
+             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
+             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
              */
             content: string;
             /**
@@ -886,11 +883,8 @@ export interface components {
             /** @example 買い物リスト */
             title: string;
             /**
-             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
-             * @example # 買い物
-             *
-             *     * [ ] 牛乳
-             *     * [x] 卵
+             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
+             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
              */
             content: string;
             /**
@@ -921,11 +915,8 @@ export interface components {
             /** @example 買い物リスト */
             title: string;
             /**
-             * @description 本文（マークダウン。画面のブロックのエディターが書き出す）
-             * @example # 買い物
-             *
-             *     * [ ] 牛乳
-             *     * [x] 卵
+             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
+             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
              */
             content: string;
         };
