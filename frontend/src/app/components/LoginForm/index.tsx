@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { LoginRequest } from "@/app/types/Login/LoginReqest";
 import { LoginResponse } from "@/app/types/Login/LoginResponse";
 import type { ApiError } from "@/app/types/ApiError";
@@ -28,6 +29,12 @@ export default function LoginForm({ expired }: { expired: boolean }) {
 		setError: setFieldError,
 		formState: { errors, isSubmitting },
 	} = useForm<LoginRequest>({ defaultValues: { email: "", password: "" } });
+
+	// 有効期限が切れて移ってきたときは、前の画面で出た通知（「エラーが発生しました」など）を消す
+	// 期限切れで操作が失敗したのが理由なので、上の「有効期限が切れました」だけを見せる（2 つ出ると、何が起きたか分かりにくい）
+	useEffect(() => {
+		if (expired) toast.dismiss();
+	}, [expired]);
 
 	// ログインしているのに開いたときは、メモの画面へ移動する
 	useEffect(() => {
