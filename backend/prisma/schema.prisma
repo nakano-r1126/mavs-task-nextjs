@@ -21,8 +21,28 @@ model User {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   articles  Article[]
+  sections  Section[]
 
   @@map("users")
+}
+
+// サイドバーのセクション（「仕事」「趣味」など、メモを分ける見出し）。ユーザーが自分で作る
+// 一番上の「メモ」はこの表には入れない（いつもある置き場所。section_id が空のメモ）
+model Section {
+  id        Int       @id @default(autoincrement())
+  name      String    @db.VarChar(255)
+  // サイドバーでの並び順（小さいほど上）。新しいセクションは一番下に置く
+  position  Int       @default(0)
+  authorId  Int       @map("author_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  // ユーザーを消すと、そのユーザーのセクションも消える
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  articles  Article[]
+
+  // 「自分のセクションを並び順に」取る一覧用
+  @@index([authorId, position])
+  @@map("sections")
 }
 
 // メモ
@@ -35,6 +55,8 @@ model Article {
   position  Int       @default(0)
   // 親のメモ（メモの中のメモ）。空なら一番上の階層
   parentId  Int?      @map("parent_id")
+  // セクション。一番上の階層のメモだけが持つ（中のメモは親についていくので、いつも空）。空なら「メモ」
+  sectionId Int?      @map("section_id")
   authorId  Int       @map("author_id")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
@@ -43,11 +65,15 @@ model Article {
   // 親のメモを消すと、その中のメモ（子・孫…）も消える
   parent    Article?  @relation("ArticleTree", fields: [parentId], references: [id], onDelete: Cascade)
   children  Article[] @relation("ArticleTree")
+  // セクションを消すと、その中のメモも消える（中のメモの子・孫は、上の親の CASCADE で消える）
+  section   Section?  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 
   // 「自分のメモを並び順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
   // 並び順が同じとき（並べ替える前からあるメモはどれも 0）は、作成日の新しい順にする
   @@index([authorId, position, createdAt(sort: Desc)])
   // 親を消したときに子を探す（CASCADE）・ある親の子を集めるときに使う
   @@index([parentId])
+  // セクションを消したときにメモを探す（CASCADE）
+  @@index([sectionId])
   @@map("articles")
 }
