@@ -1,5 +1,17 @@
 import { z } from '../openapi/zod.js';
 
+// メモの ID（URL 以外で受け取るとき）
+const ArticleId = z
+  .number('メモの ID は数値で指定してください')
+  .int('メモの ID は整数で指定してください')
+  .positive('メモの ID は 1 以上で指定してください');
+
+// 親のメモの ID。null なら一番上の階層
+const ParentId = ArticleId.nullable().openapi({
+  description: '親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層',
+  example: null,
+});
+
 // メモの基準のスキーマ。入力と出力は、ここから派生させる
 export const Article = z
   .object({
@@ -15,6 +27,7 @@ export const Article = z
     content: z
       .string('本文は文字列で入力してください')
       .openapi({ description: '本文（マークダウン。画面のブロックのエディターが書き出す）', example: '# 買い物\n\n* [ ] 牛乳\n* [x] 卵' }),
+    parentId: ParentId,
     createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
     updatedAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
   })
@@ -32,28 +45,39 @@ export const ArticleParams = z
   .openapi('ArticleParams');
 
 // POST /articles の入力。id や作成日時はクライアントに決めさせない
-export const CreateArticleBody = Article.pick({ title: true, content: true }).openapi('CreateArticleBody');
+// 親のメモを渡すと、その中に作る（渡さなければ一番上の階層）
+export const CreateArticleBody = Article.pick({ title: true, content: true })
+  .extend({ parentId: ParentId.default(null) })
+  .openapi('CreateArticleBody');
 
 // PUT /articles/:id の入力（タイトルと本文をまるごと置き換える）
 export const UpdateArticleBody = Article.pick({ title: true, content: true }).openapi('UpdateArticleBody');
 
 // PUT /articles/order の入力（サイドバーでドラッグしたあとの並び順）
-// 自分のメモの ID を、上から順にすべて送る。一部だけ・他人のメモ・古い一覧のときは 409（サービスで確かめる）
+// ある親の中のメモ（一番上の階層なら parentId は null）の ID を、上から順にすべて送る。一部だけ・他人のメモ・古い一覧のときは 409（サービスで確かめる）
 export const ReorderArticlesBody = z
   .object({
+    parentId: ParentId.default(null),
     ids: z
-      .array(
-        z
-          .number('メモの ID は数値で指定してください')
-          .int('メモの ID は整数で指定してください')
-          .positive('メモの ID は 1 以上で指定してください'),
-        '並び順はメモの ID の配列で指定してください'
-      )
+      .array(ArticleId, '並び順はメモの ID の配列で指定してください')
       .max(1000, 'メモは 1000 件までしか並べ替えられません')
       .refine((ids) => new Set(ids).size === ids.length, '同じメモの ID が 2 回以上入っています')
-      .openapi({ description: '自分のメモの ID を、上から順にすべて並べたもの', example: [3, 1, 2] }),
+      .openapi({ description: 'その親の中の、自分のメモの ID を、上から順にすべて並べたもの', example: [3, 1, 2] }),
   })
   .openapi('ReorderArticlesBody');
+
+// PUT /articles/:id/move の入力（別の親の下へ動かす。「移動」のメニューや、別の階層へのドラッグで使う）
+export const MoveArticleBody = z
+  .object({
+    parentId: ParentId,
+    index: z
+      .number('位置は数値で指定してください')
+      .int('位置は整数で指定してください')
+      .min(0, '位置は 0 以上で指定してください')
+      .default(0)
+      .openapi({ description: '動かした先の親の中での位置（0 が一番上）。子の数より大きければ一番下', example: 0 }),
+  })
+  .openapi('MoveArticleBody');
 
 // メモ 1 件の出力
 export const ArticleResponse = Article.openapi('ArticleResponse');
@@ -68,5 +92,7 @@ export const ListArticlesResponse = z
 
 // サービスで使う型（スキーマから作る。手で書かない）
 export type ArticleInput = z.output<typeof CreateArticleBody>;
+export type ArticleContentInput = z.output<typeof UpdateArticleBody>;
 export type ReorderInput = z.output<typeof ReorderArticlesBody>;
+export type MoveInput = z.output<typeof MoveArticleBody>;
 export type ArticleData = z.input<typeof ArticleResponse>;

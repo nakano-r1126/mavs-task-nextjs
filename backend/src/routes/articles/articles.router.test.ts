@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { ConflictException, NotFoundException } from '../../error.exceptions.js';
+import { BadRequestException, ConflictException, NotFoundException } from '../../error.exceptions.js';
 import { tokenCookieOf } from '../../test/auth.js';
 
 // DB を使う ArticleService はモックにする
@@ -13,6 +13,7 @@ const articleService = vi.hoisted(() => ({
   update: vi.fn(),
   delete: vi.fn(),
   reorder: vi.fn(),
+  move: vi.fn(),
 }));
 vi.mock('../../services/articles/ArticleService.js', () => ({
   default: class {
@@ -22,6 +23,7 @@ vi.mock('../../services/articles/ArticleService.js', () => ({
     update = articleService.update;
     delete = articleService.delete;
     reorder = articleService.reorder;
+    move = articleService.move;
   },
 }));
 
@@ -31,6 +33,7 @@ const memo = {
   id: 5,
   title: '買い物リスト',
   content: '牛乳',
+  parentId: null,
   createdAt: '2026-12-05T10:00:00.000Z',
   updatedAt: '2026-12-05T10:00:00.000Z',
 };
@@ -51,6 +54,7 @@ describe('認証', () => {
     { method: 'post', path: '/articles' },
     { method: 'put', path: '/articles/5' },
     { method: 'put', path: '/articles/order' },
+    { method: 'put', path: '/articles/5/move' },
     { method: 'delete', path: '/articles/5' },
   ];
 
@@ -130,7 +134,10 @@ describe('POST /articles', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual(memo);
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '買い物リスト', content: '牛乳' });
+    expect(articleService.create).toHaveBeenCalledWith(
+      { userId: 1 },
+      { title: '買い物リスト', content: '牛乳', parentId: null }
+    );
   });
 
   it('authorId を送っても受け取らない（作者はトークンのユーザー）', async () => {
@@ -138,7 +145,7 @@ describe('POST /articles', () => {
 
     await request(app).post('/articles').set('Cookie', cookie).send({ title: 'a', content: '', authorId: 2 });
 
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: 'a', content: '' });
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: 'a', content: '', parentId: null });
   });
 
   it('タイトルが空でも作れる（「新しいメモ」を押した瞬間に作るため）', async () => {
@@ -147,7 +154,20 @@ describe('POST /articles', () => {
     const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: '' });
 
     expect(response.status).toBe(201);
-    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '' });
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '', parentId: null });
+  });
+
+  it('親のメモを指定すると、その ID をサービスに渡す。親が見つからない（他人のメモ）なら 404', async () => {
+    articleService.create.mockRejectedValue(new NotFoundException('親のメモが見つかりません'));
+
+    const response = await request(app)
+      .post('/articles')
+      .set('Cookie', cookie)
+      .send({ title: '', content: '', parentId: 9 });
+
+    expect(articleService.create).toHaveBeenCalledWith({ userId: 1 }, { title: '', content: '', parentId: 9 });
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({ message: '親のメモが見つかりません' });
   });
 
   it('タイトルが 255 文字を超えたら 400 と issues を返し、サービスを呼ばない', async () => {
@@ -205,7 +225,7 @@ describe('PUT /articles/order', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ items: [memo] });
-    expect(articleService.reorder).toHaveBeenCalledWith({ userId: 1 }, { ids: [5] });
+    expect(articleService.reorder).toHaveBeenCalledWith({ userId: 1 }, { parentId: null, ids: [5] });
     expect(articleService.update).not.toHaveBeenCalled();
   });
 
@@ -223,5 +243,39 @@ describe('PUT /articles/order', () => {
 
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ message: 'メモの一覧が最新ではありません。画面を再読み込みしてください' });
+  });
+});
+
+describe('PUT /articles/:id/move', () => {
+  it('id・親・位置をサービスに渡し、移動したあとの一覧を { items: [...] } で返す', async () => {
+    articleService.move.mockResolvedValue([memo]);
+
+    const response = await request(app)
+      .put('/articles/5/move')
+      .set('Cookie', cookie)
+      .send({ parentId: 3, index: 1 });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ items: [memo] });
+    expect(articleService.move).toHaveBeenCalledWith({ userId: 1 }, 5, { parentId: 3, index: 1 });
+    expect(articleService.update).not.toHaveBeenCalled();
+  });
+
+  it('親がなければ 400 で、サービスを呼ばない', async () => {
+    const response = await request(app).put('/articles/5/move').set('Cookie', cookie).send({ index: 0 });
+
+    expect(response.status).toBe(400);
+    expect(articleService.move).not.toHaveBeenCalled();
+  });
+
+  it('サービスが「自分の中へは動かせない」を投げたら 400 で、その理由を返す', async () => {
+    articleService.move.mockRejectedValue(
+      new BadRequestException('メモを、そのメモ自身やその中のメモの下には移動できません')
+    );
+
+    const response = await request(app).put('/articles/5/move').set('Cookie', cookie).send({ parentId: 6 });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ message: 'メモを、そのメモ自身やその中のメモの下には移動できません', issues: [] });
   });
 });

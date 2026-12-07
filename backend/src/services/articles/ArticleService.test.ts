@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConflictException, NotFoundException, UnauthorizedException } from '../../error.exceptions.js';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '../../error.exceptions.js';
 import ArticleService from './ArticleService.js';
 
 // 他人のメモを読み書き・削除できないこと（セキュリティのルール）を確かめる
@@ -25,6 +30,7 @@ const row = {
   id: 5,
   title: '買い物リスト',
   content: '牛乳',
+  parentId: null,
   authorId: 1,
   createdAt: new Date('2026-12-05T10:00:00.000Z'),
   updatedAt: new Date('2026-12-05T11:00:00.000Z'),
@@ -55,6 +61,7 @@ describe('一覧（list）', () => {
         id: 5,
         title: '買い物リスト',
         content: '牛乳',
+        parentId: null,
         createdAt: '2026-12-05T10:00:00.000Z',
         updatedAt: '2026-12-05T11:00:00.000Z',
       },
@@ -79,25 +86,52 @@ describe('1 件取得（get）', () => {
 });
 
 describe('作成（create）', () => {
-  it('作者はトークンのユーザーにし、自分のメモの一番上（並び順の一番小さい値より 1 小さい）に置く', async () => {
+  it('作者はトークンのユーザーにし、同じ親の中の一番上（並び順の一番小さい値より 1 小さい）に置く', async () => {
     article.aggregate.mockResolvedValue({ _min: { position: -2 } });
     article.create.mockResolvedValue(row);
 
-    await service.create(sample, { title: '買い物リスト', content: '牛乳' });
+    await service.create(sample, { title: '買い物リスト', content: '牛乳', parentId: null });
 
-    expect(article.aggregate).toHaveBeenCalledWith({ where: { authorId: 1 }, _min: { position: true } });
+    expect(article.aggregate).toHaveBeenCalledWith({
+      where: { authorId: 1, parentId: null },
+      _min: { position: true },
+    });
     expect(article.create).toHaveBeenCalledWith({
-      data: { title: '買い物リスト', content: '牛乳', position: -3, authorId: 1 },
+      data: { title: '買い物リスト', content: '牛乳', position: -3, parentId: null, authorId: 1 },
     });
   });
 
-  it('メモがまだなければ、並び順は 0', async () => {
+  it('同じ親の中にメモがまだなければ、並び順は 0', async () => {
     article.aggregate.mockResolvedValue({ _min: { position: null } });
     article.create.mockResolvedValue(row);
 
-    await service.create(sample, { title: '', content: '' });
+    await service.create(sample, { title: '', content: '', parentId: null });
 
-    expect(article.create).toHaveBeenCalledWith({ data: { title: '', content: '', position: 0, authorId: 1 } });
+    expect(article.create).toHaveBeenCalledWith({
+      data: { title: '', content: '', position: 0, parentId: null, authorId: 1 },
+    });
+  });
+
+  it('親を渡したら、親が自分のメモであることを確かめてから、その中に作る', async () => {
+    article.findFirst.mockResolvedValue(row);
+    article.aggregate.mockResolvedValue({ _min: { position: null } });
+    article.create.mockResolvedValue({ ...row, id: 6, parentId: 5 });
+
+    await service.create(sample, { title: '', content: '', parentId: 5 });
+
+    expect(article.findFirst).toHaveBeenCalledWith({ where: { id: 5, authorId: 1 } });
+    expect(article.aggregate).toHaveBeenCalledWith({ where: { authorId: 1, parentId: 5 }, _min: { position: true } });
+    expect(article.create).toHaveBeenCalledWith({
+      data: { title: '', content: '', position: 0, parentId: 5, authorId: 1 },
+    });
+  });
+
+  it('親が他人のメモなら 404 で、作らない（他人のメモの中に入り込めない）', async () => {
+    article.findFirst.mockResolvedValue(null);
+
+    await expect(service.create(sample, { title: '', content: '', parentId: 9 })).rejects.toThrow(NotFoundException);
+    expect(article.findFirst).toHaveBeenCalledWith({ where: { id: 9, authorId: 1 } });
+    expect(article.create).not.toHaveBeenCalled();
   });
 });
 
@@ -129,14 +163,14 @@ describe('並べ替え（reorder）', () => {
     { id: 3, position: 2, updatedAt },
   ];
 
-  it('トークンのユーザーのメモだけを見て、並び順が変わるメモだけを書き換える（更新日時は変えない）', async () => {
+  it('トークンのユーザーの、その親の中のメモだけを見て、並び順が変わるメモだけを書き換える（更新日時は変えない）', async () => {
     article.findMany.mockResolvedValueOnce(owned).mockResolvedValueOnce([]);
     article.update.mockImplementation((args) => args);
 
-    await service.reorder(sample, { ids: [3, 1, 2] });
+    await service.reorder(sample, { parentId: null, ids: [3, 1, 2] });
 
     expect(article.findMany).toHaveBeenNthCalledWith(1, {
-      where: { authorId: 1 },
+      where: { authorId: 1, parentId: null },
       select: { id: true, position: true, updatedAt: true },
     });
     expect(article.update.mock.calls).toEqual([
@@ -152,7 +186,7 @@ describe('並べ替え（reorder）', () => {
     article.findMany.mockResolvedValueOnce(owned).mockResolvedValueOnce([]);
     article.update.mockImplementation((args) => args);
 
-    await service.reorder(sample, { ids: [1, 3, 2] });
+    await service.reorder(sample, { parentId: null, ids: [1, 3, 2] });
 
     expect(article.update.mock.calls.map(([args]) => args.where.id)).toEqual([3, 2]);
   });
@@ -160,11 +194,83 @@ describe('並べ替え（reorder）', () => {
   it.each([
     { label: '他人のメモ（id 9）が混ざっている', ids: [3, 1, 9] },
     { label: '一部だけ', ids: [3, 1] },
-    { label: '自分のメモより多い（別のタブで消したメモが残っている）', ids: [3, 1, 2, 4] },
+    { label: '自分のメモより多い（別のタブで消したメモ・別の親のメモが残っている）', ids: [3, 1, 2, 4] },
   ])('$label なら 409 で、何も書き換えない', async ({ ids }) => {
     article.findMany.mockResolvedValueOnce(owned);
 
-    await expect(service.reorder(sample, { ids })).rejects.toThrow(ConflictException);
+    await expect(service.reorder(sample, { parentId: null, ids })).rejects.toThrow(ConflictException);
+    expect(article.update).not.toHaveBeenCalled();
+    expect($transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('移動（move）', () => {
+  // sample のメモ：1 の中に 2、2 の中に 3。一番上の階層は 1 と 4
+  const updatedAt = new Date('2026-12-05T11:00:00.000Z');
+  const owned = [
+    { id: 1, parentId: null, position: 0, updatedAt },
+    { id: 4, parentId: null, position: 1, updatedAt },
+    { id: 2, parentId: 1, position: 0, updatedAt },
+    { id: 3, parentId: 2, position: 0, updatedAt },
+  ];
+
+  it('トークンのユーザーのメモだけを見て、動かした先の位置に差し込み、変わるメモだけを書き換える（更新日時は変えない）', async () => {
+    article.findMany.mockResolvedValueOnce(owned).mockResolvedValueOnce([]);
+    article.update.mockImplementation((args) => args);
+
+    // 3 を、一番上の階層の 2 番目（1 と 4 の間）へ
+    await service.move(sample, 3, { parentId: null, index: 1 });
+
+    expect(article.findMany).toHaveBeenNthCalledWith(1, {
+      where: { authorId: 1 },
+      select: { id: true, parentId: true, position: true, updatedAt: true },
+      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    });
+    expect(article.update.mock.calls).toEqual([
+      [{ where: { id: 3 }, data: { position: 1, parentId: null, updatedAt } }],
+      [{ where: { id: 4 }, data: { position: 2, updatedAt } }],
+    ]);
+    expect($transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('並び順が同じでも、親が変わるなら書き換える', async () => {
+    article.findMany.mockResolvedValueOnce(owned).mockResolvedValueOnce([]);
+    article.update.mockImplementation((args) => args);
+
+    // 3（並び順 0）を、4 の中の一番上（並び順 0）へ
+    await service.move(sample, 3, { parentId: 4, index: 0 });
+
+    expect(article.update.mock.calls).toEqual([[{ where: { id: 3 }, data: { position: 0, parentId: 4, updatedAt } }]]);
+  });
+
+  it('位置が子の数より大きければ、一番下に置く', async () => {
+    article.findMany.mockResolvedValueOnce(owned).mockResolvedValueOnce([]);
+    article.update.mockImplementation((args) => args);
+
+    await service.move(sample, 2, { parentId: null, index: 99 });
+
+    expect(article.update.mock.calls).toEqual([[{ where: { id: 2 }, data: { position: 2, parentId: null, updatedAt } }]]);
+  });
+
+  it.each([
+    { label: '動かすメモが他人のメモ（id 9）', id: 9, parentId: null },
+    { label: '移動先が他人のメモ（id 9）', id: 3, parentId: 9 },
+  ])('$label なら 404 で、何も書き換えない', async ({ id, parentId }) => {
+    article.findMany.mockResolvedValueOnce(owned);
+
+    await expect(service.move(sample, id, { parentId, index: 0 })).rejects.toThrow(NotFoundException);
+    expect(article.update).not.toHaveBeenCalled();
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: '自分自身の中', parentId: 1 },
+    { label: '子（2）の中', parentId: 2 },
+    { label: '孫（3）の中', parentId: 3 },
+  ])('$label へは動かせない（400）で、何も書き換えない', async ({ parentId }) => {
+    article.findMany.mockResolvedValueOnce(owned);
+
+    await expect(service.move(sample, 1, { parentId, index: 0 })).rejects.toThrow(BadRequestException);
     expect(article.update).not.toHaveBeenCalled();
     expect($transaction).not.toHaveBeenCalled();
   });
@@ -193,10 +299,11 @@ describe('トークンの中身がない', () => {
   it.each([
     { label: '一覧', call: () => service.list(undefined) },
     { label: '1 件取得', call: () => service.get(undefined, 5) },
-    { label: '作成', call: () => service.create(undefined, input) },
+    { label: '作成', call: () => service.create(undefined, { ...input, parentId: null }) },
     { label: '更新', call: () => service.update(undefined, 5, input) },
     { label: '削除', call: () => service.delete(undefined, 5) },
-    { label: '並べ替え', call: () => service.reorder(undefined, { ids: [5] }) },
+    { label: '並べ替え', call: () => service.reorder(undefined, { parentId: null, ids: [5] }) },
+    { label: '移動', call: () => service.move(undefined, 5, { parentId: null, index: 0 }) },
   ])('「$label」は 401 で、DB に触らない', async ({ call }) => {
     await expect(call()).rejects.toThrow(UnauthorizedException);
     for (const fn of Object.values(article)) expect(fn).not.toHaveBeenCalled();

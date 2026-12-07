@@ -4,6 +4,7 @@ import {
   ArticleResponse,
   CreateArticleBody,
   ListArticlesResponse,
+  MoveArticleBody,
   ReorderArticlesBody,
   UpdateArticleBody,
 } from '../../schemas/article.schema.js';
@@ -24,7 +25,8 @@ route(
     method: 'get',
     path: '/',
     summary: '自分のメモの一覧を取得する',
-    description: 'サイドバーの並び順で返す。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）',
+    description:
+      '階層に関係なく、自分のメモをすべてサイドバーの並び順（同じ親の中の順番）で返す。木の形には、parentId で同じ親の子を集めて組み立てる。並べ替える前からあるメモは作成日時の新しい順（更新日時の順だと、自動保存のたびに並びが動くため）',
     auth: true,
     request: {},
     response: ListArticlesResponse,
@@ -57,11 +59,13 @@ route(
     method: 'post',
     path: '/',
     summary: 'メモを作成する',
+    description: 'parentId を渡すと、そのメモの中に作る（自分のメモでなければ 404）。同じ親の中の一番上に置く',
     auth: true,
     request: { body: CreateArticleBody },
     response: ArticleResponse,
     status: 201,
     responseDescription: '作成したメモ',
+    errors: [404],
   },
   async ({ body }, { jwtPayload }) => articleService.create(jwtPayload, body)
 );
@@ -74,9 +78,9 @@ route(
   {
     method: 'put',
     path: '/order',
-    summary: '自分のメモを並べ替える',
+    summary: '自分のメモを並べ替える（同じ親の中で）',
     description:
-      '自分のメモの ID を、上から順にすべて送る。送った ID が自分のメモと一致しない（一部だけ・他人のメモ・一覧が古い）ときは 409 で、何も変えない',
+      'ある親の中（parentId。null なら一番上の階層）の自分のメモの ID を、上から順にすべて送る。送った ID がその親の中の自分のメモと一致しない（一部だけ・他人のメモ・別の親のメモ・一覧が古い）ときは 409 で、何も変えない',
     auth: true,
     request: { body: ReorderArticlesBody },
     response: ListArticlesResponse,
@@ -105,6 +109,25 @@ route(
 );
 
 /**
+ * 移動（別の親の下へ）
+ */
+route(
+  {
+    method: 'put',
+    path: '/:id/move',
+    summary: '自分のメモを、別のメモの中（または一番上の階層）へ移動する',
+    description:
+      'parentId のメモの子の、index の位置（0 が一番上）へ動かす。parentId が null なら一番上の階層。動かすメモ・移動先が自分のメモでなければ 404、自分自身や自分の中のメモの下へは 400',
+    auth: true,
+    request: { params: ArticleParams, body: MoveArticleBody },
+    response: ListArticlesResponse,
+    responseDescription: '移動したあとの一覧',
+    errors: [404],
+  },
+  async ({ params, body }, { jwtPayload }) => ({ items: await articleService.move(jwtPayload, params.id, body) })
+);
+
+/**
  * 削除
  */
 route(
@@ -112,6 +135,7 @@ route(
     method: 'delete',
     path: '/:id',
     summary: '自分のメモを削除する',
+    description: '中のメモ（子・孫…）も一緒に削除する',
     auth: true,
     request: { params: ArticleParams },
     response: ArticleResponse,
