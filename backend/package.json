@@ -20,7 +20,7 @@
     "db:seed": "prisma db seed",
     "db:setup": "prisma generate && prisma migrate deploy && prisma db seed",
     "openapi": "tsx src/openapi/generate.ts",
-    "docs:api": "npm run openapi && redocly build-docs ../docs/api/openapi.json -o ../docs/api/index.html"
+    "docs:api": "npm run openapi && redocly build-docs ../docs/api/openapi.json -o ../docs/api/index.html --inlineBundle"
   },
   "author": "mavericks",
   "license": "ISC",

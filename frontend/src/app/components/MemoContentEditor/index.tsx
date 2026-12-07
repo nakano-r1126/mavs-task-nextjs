@@ -1,18 +1,39 @@
 "use client";
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { BlockNoteEditor, BlockNoteSchema, defaultBlockSpecs, filterSuggestionItems } from "@blocknote/core";
+import {
+	BlockNoteEditor,
+	BlockNoteSchema,
+	defaultBlockSpecs,
+	defaultInlineContentSpecs,
+	filterSuggestionItems,
+} from "@blocknote/core";
+import { SuggestionMenu } from "@blocknote/core/extensions";
 import { ja } from "@blocknote/core/locales";
-import { SuggestionMenuController, getDefaultReactSlashMenuItems, useCreateBlockNote } from "@blocknote/react";
+import {
+	type DefaultReactSuggestionItem,
+	SuggestionMenuController,
+	getDefaultReactSlashMenuItems,
+	useCreateBlockNote,
+} from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
+import { FileTextIcon, LinkIcon } from "lucide-react";
+import { useMemos } from "@/app/contexts/memos";
+import { titleOf } from "@/app/lib/format";
+import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
+import { pageLinkSpec } from "./pageLink";
 
 /**
  * 使えるブロック。画像・動画・音声・ファイルだけを外す（アップロード先がなく、URL で貼ると外部のサイトから読み込むため）
  * 文字の飾り（太字・下線・文字の色・背景の色など）は、標準のものをすべて使う
  * 「/」のメニューと、ブロックの種類の切り替えは、ここにあるブロックの項目だけを自動で出す
+ * 文の中には、標準の文字とリンクのほかに、ほかのメモへのリンク（pageLink）を入れられる
  */
 const { audio, file, image, video, ...blockSpecs } = defaultBlockSpecs;
-const schema = BlockNoteSchema.create({ blockSpecs });
+const schema = BlockNoteSchema.create({
+	blockSpecs,
+	inlineContentSpecs: { ...defaultInlineContentSpecs, pageLink: pageLinkSpec },
+});
 
 type MemoBlock = typeof schema.PartialBlock;
 
@@ -78,6 +99,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	const [initialContent] = useState(() => toBlocks(content));
 	// メニューなどの表示は日本語にする
 	const editor = useCreateBlockNote({ schema, initialContent, dictionary: ja });
+	const { memos } = useMemos();
 	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
 	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
 	const lastContent = useRef<string | null>(null);
@@ -91,9 +113,41 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	const focusEnd = (event: MouseEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
 		event.preventDefault();
-		const lastBlock = editor.document[editor.document.length - 1];
+		// 一番下のブロックへ置く。最後のブロックに中のブロックがあれば、その一番下までたどる
+		// （一番上の階層の最後のブロックに置くと、そこで Enter を押したときに、中のブロックが新しい行へ移ってしまう）
+		// 折りたたみ（トグル）の中には入らない（閉じていると見えないため。トグルの末尾で Enter を押すと、中はそのままで隣に新しい行ができる）
+		const isToggle = (block: (typeof editor.document)[number]) =>
+			block.type === "toggleListItem" || ("isToggleable" in block.props && block.props.isToggleable === true);
+		let lastBlock = editor.document[editor.document.length - 1];
+		while (lastBlock.children.length > 0 && !isToggle(lastBlock)) {
+			lastBlock = lastBlock.children[lastBlock.children.length - 1];
+		}
 		editor.setTextCursorPosition(lastBlock, "end");
 		editor.focus();
+	};
+
+	// 「@」のメニュー：ほかのメモへのリンクを入れる。サイドバーと同じ順に並べ、親のタイトルも小さく出す（同じタイトルのメモを見分けるため）
+	const pageLinkItems = (): DefaultReactSuggestionItem[] =>
+		flattenTree(memos ?? []).map((memo) => ({
+			title: titleOf(memo),
+			subtext: ancestorsOf(memos ?? [], memo.id).map(titleOf).join(" / ") || undefined,
+			icon: <FileTextIcon className="size-4" />,
+			// リンクのすぐ後ろで続きを書けるよう、空白を 1 つ足す
+			onItemClick: () => editor.insertInlineContent([{ type: "pageLink", props: { memoId: memo.id } }, " "]),
+		}));
+
+	// 「/」のメニューの「ページへのリンク」：「@」のメニューを開く（Notion と同じく、どちらからでも入れられる）
+	const pageLinkSlashItem: DefaultReactSuggestionItem = {
+		title: "ページへのリンク",
+		subtext: "ほかのメモへのリンクを入れる",
+		aliases: ["link", "page", "mention", "りんく", "ぺーじ", "めも"],
+		group: "その他",
+		icon: <LinkIcon className="size-4" />,
+		onItemClick: () =>
+			editor.getExtension(SuggestionMenu)?.openSuggestionMenu("@", {
+				deleteTriggerCharacter: true,
+				ignoreQueryLength: true,
+			}),
 	};
 
 	return (
@@ -116,10 +170,17 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 					triggerCharacter="/"
 					getItems={async (query) =>
 						filterSuggestionItems(
-							getDefaultReactSlashMenuItems(editor).filter((item) => !hiddenSlashMenuItems.has(item.title)),
+							[
+								...getDefaultReactSlashMenuItems(editor).filter((item) => !hiddenSlashMenuItems.has(item.title)),
+								pageLinkSlashItem,
+							],
 							query,
 						)
 					}
+				/>
+				<SuggestionMenuController
+					triggerCharacter="@"
+					getItems={async (query) => filterSuggestionItems(pageLinkItems(), query)}
 				/>
 			</BlockNoteView>
 		</div>
