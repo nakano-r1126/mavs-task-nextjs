@@ -18,7 +18,7 @@ import {
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 import { FileTextIcon, LinkIcon } from "lucide-react";
-import { useMemos } from "@/app/contexts/memos";
+import { sectionIdsOf, useMemos } from "@/app/contexts/memos";
 import { titleOf } from "@/app/lib/format";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
 import { pageLinkSpec } from "./pageLink";
@@ -99,7 +99,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	const [initialContent] = useState(() => toBlocks(content));
 	// メニューなどの表示は日本語にする
 	const editor = useCreateBlockNote({ schema, initialContent, dictionary: ja });
-	const { memos } = useMemos();
+	const { memos, sections } = useMemos();
 	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
 	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
 	const lastContent = useRef<string | null>(null);
@@ -128,7 +128,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 
 	// 「@」のメニュー：ほかのメモへのリンクを入れる。サイドバーと同じ順に並べ、親のタイトルも小さく出す（同じタイトルのメモを見分けるため）
 	const pageLinkItems = (): DefaultReactSuggestionItem[] =>
-		flattenTree(memos ?? []).map((memo) => ({
+		flattenTree(memos ?? [], sectionIdsOf(sections)).map((memo) => ({
 			title: titleOf(memo),
 			subtext: ancestorsOf(memos ?? [], memo.id).map(titleOf).join(" / ") || undefined,
 			icon: <FileTextIcon className="size-4" />,

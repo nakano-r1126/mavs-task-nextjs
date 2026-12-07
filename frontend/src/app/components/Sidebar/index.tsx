@@ -14,7 +14,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
 import MemoTree from "@/app/components/MemoTree";
-import MoveMemoDialog from "@/app/components/MoveMemoDialog";
+import DeleteSectionDialog from "@/app/components/DeleteSectionDialog";
+import MoveMemoDialog, { type MoveDestination } from "@/app/components/MoveMemoDialog";
+import SectionHeading from "@/app/components/SectionHeading";
+import SectionNameDialog from "@/app/components/SectionNameDialog";
 import { errorMessage, useMemos } from "@/app/contexts/memos";
 import { useApi } from "@/app/hooks/useApi";
 import { useCreateMemo } from "@/app/hooks/useCreateMemo";
@@ -23,18 +26,34 @@ import { useHoldSpaceToDrop } from "@/app/hooks/useHoldSpaceToDrop";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { apiFetch } from "@/app/lib/api";
 import { titleOf } from "@/app/lib/format";
-import { ancestorsOf, descendantIdsOf } from "@/app/lib/memoTree";
+import { ancestorsOf, descendantIdsOf, sectionMemoIdsOf } from "@/app/lib/memoTree";
 import type { Article } from "@/app/types/Article";
+import type { Section } from "@/app/types/Section";
+
+// セクションの名前のダイアログ：新しく作るか、名前を変えるか
+type Naming = { mode: "create" } | { mode: "rename"; section: Section };
 
 /**
  * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
+ * 一覧は、決まった置き場所の「メモ」と、ユーザーが作ったセクション（名前の変更・並べ替え・削除ができる）の見出しで分ける
  */
 export default function Sidebar() {
 	const router = useRouter();
 	const params = useParams<{ id?: string }>();
 	const api = useApi();
 	const { loginData, setLoginData } = useLoginData();
-	const { memos, loadError, removeMemo, reorderMemos, moveMemo } = useMemos();
+	const {
+		memos,
+		sections,
+		loadError,
+		removeMemo,
+		reorderMemos,
+		moveMemo,
+		createSection,
+		renameSection,
+		removeSection,
+		reorderSections,
+	} = useMemos();
 	const { create, creating } = useCreateMemo();
 	const { expanded, toggle, expand, collapse } = useExpandedMemos();
 	// キーボードで、Space を押したまま運んで離したら置けるようにする
@@ -42,6 +61,11 @@ export default function Sidebar() {
 	// 削除の確認ダイアログ・移動のダイアログを出しているメモ
 	const [deleting, setDeleting] = useState<Article | undefined>(undefined);
 	const [moving, setMoving] = useState<Article | undefined>(undefined);
+	// セクションの名前のダイアログ・削除の確認ダイアログ
+	const [naming, setNaming] = useState<Naming | undefined>(undefined);
+	// 名前のダイアログを開くたびに数を増やし、key にして作り直す（入力を初めの値に戻すため）
+	const [namingKey, setNamingKey] = useState(0);
+	const [deletingSection, setDeletingSection] = useState<Section | undefined>(undefined);
 	const currentId = Number(params.id);
 
 	// 開いているメモの親・祖父母…を開く（URL を直接開いたときや、中にメモを作ったときに、サイドバーでも見えるように）
@@ -86,18 +110,59 @@ export default function Sidebar() {
 	};
 
 	// 「移動」：移動先の中の一番上に置く
-	const move = async (memo: Article, parentId: number | null) => {
+	const move = async (memo: Article, { parentId, sectionId }: MoveDestination) => {
 		setMoving(undefined);
 		if (!memos) return;
 		const parent = memos.find((item) => item.id === parentId);
-		if (!(await moveMemo(memo.id, parentId, 0))) return;
+		const section = sections?.find((item) => item.id === sectionId);
+		if (!(await moveMemo(memo.id, parentId, sectionId, 0))) return;
 		// 移動先が見えるように開く
 		if (parentId !== null) expand([...ancestorsOf(memos, parentId).map((item) => item.id), parentId]);
 		toast.success(
 			parent
 				? `「${titleOf(memo)}」を「${titleOf(parent)}」の中へ移動しました`
-				: `「${titleOf(memo)}」を一番上の階層へ移動しました`,
+				: `「${titleOf(memo)}」を「${section?.name ?? "メモ"}」へ移動しました`,
 		);
+	};
+
+	const openNaming = (value: Naming) => {
+		setNamingKey((key) => key + 1);
+		setNaming(value);
+	};
+
+	// セクションの名前のダイアログで「作成」「変更」を押したとき。失敗したら、入力を残したままダイアログを開いておく
+	const submitName = async (name: string) => {
+		if (!naming) return;
+		const done =
+			naming.mode === "create"
+				? (await createSection(name).catch(() => undefined)) !== undefined
+				: await renameSection(naming.section.id, name).catch(() => false);
+		if (!done) {
+			toast.error(errorMessage);
+			return;
+		}
+		setNaming(undefined);
+		toast.success(naming.mode === "create" ? `セクション「${name}」を作りました` : "セクションの名前を変えました");
+	};
+
+	// 「上へ」「下へ」：となりのセクションと入れ替える
+	const swapSection = (index: number, offset: number) => {
+		if (!sections) return;
+		const ids = sections.map((section) => section.id);
+		[ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
+		reorderSections(ids);
+	};
+
+	const deleteSection = async (section: Section) => {
+		setDeletingSection(undefined);
+		// 中のメモも消えるので、開いていたメモが中にあったかを、消す前に調べておく
+		const removed = memos ? sectionMemoIdsOf(memos, section.id) : new Set<number>();
+		if (!(await removeSection(section.id).catch(() => false))) {
+			toast.error(errorMessage);
+			return;
+		}
+		if (removed.has(currentId)) router.push("/memos");
+		toast.success(`セクション「${section.name}」を削除しました`);
 	};
 
 	const remove = async (memo: Article) => {
@@ -163,33 +228,70 @@ export default function Sidebar() {
 				</Button>
 			</div>
 
-			<p className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">メモ</p>
-
 			<nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label="メモの一覧">
 				{loadError && <p className="px-2 text-sm text-destructive">{loadError}</p>}
-				{memos === undefined && !loadError && (
+				{(memos === undefined || sections === undefined) && !loadError && (
 					<p className="px-2 text-sm text-muted-foreground">読み込み中…</p>
 				)}
-				{memos?.length === 0 && <p className="px-2 text-sm text-muted-foreground">メモがありません</p>}
 
-				{memos && (
-					<div ref={listRef} onKeyDown={handleKeyDown}>
-						<MemoTree
-							parentId={null}
-							depth={0}
-							shared={{
-								memos,
-								currentId,
-								expanded,
-								onToggle: (memo) => toggle(memo.id),
-								onCreateChild: createChild,
-								onMove: setMoving,
-								onDelete: setDeleting,
-								reorderMemos,
-								setKeyboardDragging,
-							}}
-						/>
+				{memos && sections && (
+					// キーボードの ↑↓ は、セクションをまたいで、上から順にメモを移る（handleKeyDown がこの中のリンクを順に見るため）
+					<div ref={listRef} onKeyDown={handleKeyDown} className="space-y-2">
+						{[{ id: null, name: "メモ" }, ...sections].map((place, index) => {
+							const sectionIndex = index - 1;
+							const isEmpty = !memos.some((memo) => memo.parentId === null && memo.sectionId === place.id);
+							return (
+								<section key={place.id ?? "memo"} aria-label={place.name}>
+									<SectionHeading
+										name={place.name}
+										onCreateMemo={() => create(null, place.id)}
+										menu={
+											place.id === null
+												? undefined
+												: {
+														onRename: () => openNaming({ mode: "rename", section: sections[sectionIndex] }),
+														onMoveUp: sectionIndex > 0 ? () => swapSection(sectionIndex, -1) : undefined,
+														onMoveDown:
+															sectionIndex < sections.length - 1
+																? () => swapSection(sectionIndex, 1)
+																: undefined,
+														onDelete: () => setDeletingSection(sections[sectionIndex]),
+													}
+										}
+									/>
+									{isEmpty && <p className="px-2 py-1 text-xs text-muted-foreground">メモがありません</p>}
+									<MemoTree
+										parentId={null}
+										sectionId={place.id}
+										depth={0}
+										shared={{
+											memos,
+											currentId,
+											expanded,
+											onToggle: (memo) => toggle(memo.id),
+											onCreateChild: createChild,
+											onMove: setMoving,
+											onDelete: setDeleting,
+											reorderMemos,
+											setKeyboardDragging,
+										}}
+									/>
+								</section>
+							);
+						})}
 					</div>
+				)}
+
+				{memos && sections && (
+					<Button
+						variant="ghost"
+						size="sm"
+						className="mt-3 w-full justify-start gap-2 px-2 text-muted-foreground"
+						onClick={() => openNaming({ mode: "create" })}
+					>
+						<PlusIcon />
+						セクションを追加
+					</Button>
 				)}
 			</nav>
 
@@ -202,8 +304,24 @@ export default function Sidebar() {
 			<MoveMemoDialog
 				memo={moving}
 				memos={memos ?? []}
+				sections={sections ?? []}
 				onCancel={() => setMoving(undefined)}
 				onConfirm={move}
+			/>
+			<SectionNameDialog
+				key={namingKey}
+				open={naming !== undefined}
+				title={naming?.mode === "rename" ? "セクションの名前を変更" : "セクションを追加"}
+				initialName={naming?.mode === "rename" ? naming.section.name : ""}
+				submitLabel={naming?.mode === "rename" ? "変更する" : "追加する"}
+				onCancel={() => setNaming(undefined)}
+				onSubmit={submitName}
+			/>
+			<DeleteSectionDialog
+				section={deletingSection}
+				memoCount={deletingSection && memos ? sectionMemoIdsOf(memos, deletingSection.id).size : 0}
+				onCancel={() => setDeletingSection(undefined)}
+				onConfirm={deleteSection}
 			/>
 		</aside>
 	);

@@ -61,14 +61,16 @@ export type MemoTreeShared = {
 	onCreateChild: (memo: Article) => void;
 	onMove: (memo: Article) => void;
 	onDelete: (memo: Article) => void;
-	reorderMemos: (parentId: number | null, ids: number[]) => void;
+	reorderMemos: (parentId: number | null, sectionId: number | null, ids: number[]) => void;
 	// キーボードで持ち上げている最中か（Space を押したまま運ぶため。useHoldSpaceToDrop）
 	setKeyboardDragging: (value: boolean) => void;
 };
 
 type Props = {
-	// この一覧の親（null なら一番上の階層）
+	// この一覧の親（null なら、セクションの一番上の階層）
 	parentId: number | null;
+	// 一番上の階層のときの、セクション（null は「メモ」）。中のメモの一覧では使わない
+	sectionId?: number | null;
 	// 階層の深さ（一番上が 0）
 	depth: number;
 	shared: MemoTreeShared;
@@ -76,11 +78,12 @@ type Props = {
 
 /**
  * ある親の中のメモの一覧。開いているメモの中に、もう一度この部品を入れて、木の形にする
- * ドラッグでの並べ替えは、同じ階層の中だけ（階層ごとに DndContext を分ける。別の階層へは「移動」のメニューで動かす）
+ * ドラッグでの並べ替えは、同じ階層の中だけ（階層ごとに DndContext を分ける。一番上の階層はセクションごとに分ける。
+ * 別の階層・別のセクションへは「移動」のメニューで動かす）
  */
-export default function MemoTree({ parentId, depth, shared }: Props) {
+export default function MemoTree({ parentId, sectionId = null, depth, shared }: Props) {
 	const { memos, currentId, expanded, setKeyboardDragging, reorderMemos } = shared;
-	const items = childrenOf(memos, parentId);
+	const items = childrenOf(memos, parentId, sectionId);
 
 	const sensors = useSensors(
 		// 5px 動かしてから、ドラッグを始める（ただのクリックでは、これまでどおりメモを開く）
@@ -101,14 +104,15 @@ export default function MemoTree({ parentId, depth, shared }: Props) {
 		const to = items.findIndex((memo) => memo.id === over.id);
 		reorderMemos(
 			parentId,
+			sectionId,
 			arrayMove(items, from, to).map((memo) => memo.id),
 		);
 	};
 
 	return (
 		<DndContext
-			// サーバーで作った HTML と、ブラウザでの表示の id をそろえる（ないと読み込み時に警告が出る）。階層ごとに別の id にする
-			id={`memo-list-${parentId ?? "top"}`}
+			// サーバーで作った HTML と、ブラウザでの表示の id をそろえる（ないと読み込み時に警告が出る）。階層・セクションごとに別の id にする
+			id={parentId !== null ? `memo-list-${parentId}` : `memo-list-section-${sectionId ?? "memo"}`}
 			sensors={sensors}
 			collisionDetection={closestCenter}
 			// 上下にだけ、その階層の一覧の中でだけ動かせる
