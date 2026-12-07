@@ -100,7 +100,7 @@ flowchart TB
 | `app/contexts/` | 画面をまたいで共有する状態。`login.tsx`（ログイン中のユーザー）、`memos.tsx`（メモとセクションの一覧と、その追加・更新・削除・並べ替え・移動） |
 | `app/components/` | 画面の部品。`Sidebar`・`MemoTree`・`MemoListItem`・`MemoEditor`・`MemoContentEditor` など |
 | `app/hooks/` | 部品から使う処理。`useAutoSave`（入力が 0.8 秒止まったら保存）、`useApi`（401 ならログインを外す）、`useRequireLogin`（ログインしていなければサインインへ。移動はここだけ）、`useExpandedMemos`（開閉の状態を localStorage に）、`usePreventPageSelectAll`（入力欄の外の ⌘A で画面全体を選ばない） |
-| `app/lib/` | 画面に依存しない関数。`api.ts`（Cookie 付きの fetch）、`memoTree.ts`（一覧から木を組み立てる） |
+| `app/lib/` | 画面に依存しない関数。`api.ts`（Cookie 付きの fetch）、`memoTree.ts`（一覧から木を組み立てる）、`memoText.ts`（本文の JSON から見えている文字だけを取り出す）、`memoSearch.ts`（タイトルと本文から探し、当たったところと前後を返す） |
 | `components/ui/` | shadcn/ui の部品（ボタン・ダイアログ・メニューなど） |
 
 - メモの一覧は、画面を開いたときに 1 回だけ取得し、サイドバーとエディターで共有する。メモを切り替えても取り直さない
