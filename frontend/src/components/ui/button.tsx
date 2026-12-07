@@ -45,8 +45,8 @@ type ButtonProps = React.ComponentProps<"button"> &
     asChild?: boolean
   }
 
-// shadcn/ui の元のコードは React 19 向け（ref を普通の props で受け取る）。
-// このアプリは React 18 なので、forwardRef で ref を渡す（メニューやダイアログの asChild で、Radix がボタンの位置やフォーカスに ref を使うため）
+// React 18 だったときに、shadcn/ui の元のコード（React 19 向け。ref を普通の props で受け取る）を forwardRef に直した。React 19 でもそのまま動く
+// forwardRef で ref を渡す（メニューやダイアログの asChild で、Radix がボタンの位置やフォーカスに ref を使うため）
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "default", size = "default", asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot.Root : "button"

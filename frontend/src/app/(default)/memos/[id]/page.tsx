@@ -1,4 +1,5 @@
 "use client";
+import { use } from "react";
 import Link from "next/link";
 import { FileQuestionIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,9 @@ import MemoEditor from "@/app/components/MemoEditor";
 import { useMemos } from "@/app/contexts/memos";
 
 // メモを開いたとき（/memos/[id]）。一覧に本文も入っているので、取り直さずにそこから探す
-export default function MemoPage({ params }: { params: { id: string } }) {
+// Next.js 15 から、URL の値（params）は Promise で渡されるので、React 19 の use() で取り出す
+export default function MemoPage({ params }: { params: Promise<{ id: string }> }) {
+	const { id } = use(params);
 	const { memos, loadError } = useMemos();
 
 	if (loadError) return <p className="p-8 text-sm text-destructive">{loadError}</p>;
@@ -14,7 +17,7 @@ export default function MemoPage({ params }: { params: { id: string } }) {
 
 	// 一覧は自分のメモだけなので、見つからなければ「自分のメモでない・存在しない・id が数値でない」のどれか
 	// どれも同じ表示にする（他人のメモがあるかどうかは分からないようにしている）
-	const memo = memos.find((item) => item.id === Number(params.id));
+	const memo = memos.find((item) => item.id === Number(id));
 	if (!memo) {
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-4 text-center">

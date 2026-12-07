@@ -28,7 +28,7 @@ function AlertDialogPortal({
   )
 }
 
-// 元のコードは React 19 向け。React 18 では、Radix の Portal が開閉のアニメーションのために渡す ref を受け取れないので、forwardRef にする
+// React 18 だったときに、Radix の Portal が開閉のアニメーションのために渡す ref を受け取れるよう forwardRef に直した。React 19 でもそのまま動く
 const AlertDialogOverlay = React.forwardRef<
   React.ComponentRef<typeof AlertDialogPrimitive.Overlay>,
   React.ComponentProps<typeof AlertDialogPrimitive.Overlay>

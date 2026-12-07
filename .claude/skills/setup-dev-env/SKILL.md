@@ -99,7 +99,7 @@ docker compose up --build
   ```powershell
   $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
   ```
-- Windows のフォルダをコンテナに共有すると、ファイル変更の通知が届かない。frontend と backend は `CHOKIDAR_USEPOLLING=true`（frontend は Next.js 14 が Watchpack で監視するので `WATCHPACK_POLLING=true` も）でポーリングにして対処済み
+- Windows のフォルダをコンテナに共有すると、ファイル変更の通知が届かない。frontend と backend は `CHOKIDAR_USEPOLLING=true`（frontend は Next.js が Watchpack で監視するので `WATCHPACK_POLLING=true` も）でポーリングにして対処済み
 - このアプリ内のターミナルは管理者権限ではない。`dism` など管理者が要るコマンドは、ユーザーに「管理者として実行」した PowerShell で実行してもらう
 
 ## 最後に

@@ -1,5 +1,5 @@
 "use client";
-import { type MouseEvent, type MutableRefObject, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
 import {
 	BlockNoteEditor,
 	BlockNoteSchema,
@@ -74,7 +74,7 @@ type Props = {
 	// 本文が変わるたびに、マークダウンにして渡す
 	onChange: (markdown: string) => void;
 	// タイトルで Enter を押したときに本文へ移れるよう、フォーカスする関数を親に渡す
-	focusRef: MutableRefObject<(() => void) | null>;
+	focusRef: RefObject<(() => void) | null>;
 };
 
 /**

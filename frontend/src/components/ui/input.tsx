@@ -1,8 +1,8 @@
 import * as React from "react"
 import { cn } from "cn"
 
-// shadcn/ui の元のコードは React 19 向け（ref を普通の props で受け取る）。
-// このアプリは React 18 なので、forwardRef で ref を input に渡す（react-hook-form の register が ref を使うため）
+// React 18 だったときに、shadcn/ui の元のコード（React 19 向け。ref を普通の props で受け取る）を forwardRef に直した。React 19 でもそのまま動く
+// forwardRef で ref を input に渡す（react-hook-form の register が ref を使うため）
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
   ({ className, type, ...props }, ref) => {
     return (
