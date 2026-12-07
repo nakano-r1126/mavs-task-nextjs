@@ -188,8 +188,8 @@ export default function Sidebar() {
 		await apiFetch("/auth/signout", { method: "POST" }).catch(() => {
 			// 通信エラーでも、画面はログアウトした状態にする
 		});
+		// サインイン画面へは、メモの画面の useRequireLogin が移す（ここでも移すと、2 つの移動がぶつかる）
 		setLoginData(undefined);
-		router.push("/signin");
 	};
 
 	return (
