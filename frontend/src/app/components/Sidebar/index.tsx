@@ -1,10 +1,24 @@
 "use client";
-import { useState } from "react";
-import Link from "next/link";
+import { type KeyboardEvent, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronsUpDownIcon, FileTextIcon, LogOutIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import {
+	DndContext,
+	type DragEndEvent,
+	KeyboardSensor,
+	PointerSensor,
+	closestCenter,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
+import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+	SortableContext,
+	arrayMove,
+	sortableKeyboardCoordinates,
+	verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { ChevronsUpDownIcon, LogOutIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -15,27 +29,92 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
+import MemoListItem from "@/app/components/MemoListItem";
 import { errorMessage, useMemos } from "@/app/contexts/memos";
 import { useApi } from "@/app/hooks/useApi";
 import { useCreateMemo } from "@/app/hooks/useCreateMemo";
+import { useHoldSpaceToDrop } from "@/app/hooks/useHoldSpaceToDrop";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { apiFetch } from "@/app/lib/api";
 import { titleOf } from "@/app/lib/format";
 import type { Article } from "@/app/types/Article";
 
+// 並べ替えの様子を、画面を読み上げるソフトに日本語で伝える（dnd-kit の初期値は英語）
+const dndAccessibility = {
+	screenReaderInstructions: {
+		draggable: "Space キーで持ち上げ、上下の矢印キーで動かし、Space キーで置きます。Esc キーで取り消します",
+	},
+	announcements: {
+		onDragStart: () => "メモを持ち上げました",
+		onDragOver: () => "メモを動かしています",
+		onDragEnd: () => "メモを置きました",
+		onDragCancel: () => "並べ替えを取り消しました",
+	},
+};
+
 /**
- * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（削除ボタン付き）
+ * ドラッグして指を離したときに起きるクリックで、メモ（リンク）が開かないようにする
+ * dnd-kit はドラッグ中のクリックを React に届けない（stopPropagation）が、リンクを開くというブラウザの標準の動きは止めない。
+ * そこで、document より先にクリックを受け取る window で、次の 1 回のクリックの標準の動きを止める（preventDefault）
+ * 離した場所が一覧の外などでクリックが起きなかったときは、次に押し始めたときに外す（普通のクリックまで止めないように）
+ */
+const preventNextClick = () => {
+	const prevent = (event: MouseEvent) => {
+		event.preventDefault();
+		removeListeners();
+	};
+	const removeListeners = () => {
+		window.removeEventListener("click", prevent, true);
+		window.removeEventListener("pointerdown", removeListeners, true);
+	};
+	window.addEventListener("click", prevent, true);
+	window.addEventListener("pointerdown", removeListeners, true);
+};
+
+/**
+ * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（削除ボタン付き。ドラッグで並べ替えられる）
  */
 export default function Sidebar() {
 	const router = useRouter();
 	const params = useParams<{ id?: string }>();
 	const api = useApi();
 	const { loginData, setLoginData } = useLoginData();
-	const { memos, loadError, removeMemo } = useMemos();
+	const { memos, loadError, removeMemo, reorderMemos } = useMemos();
 	const { create, creating } = useCreateMemo();
+	// キーボードで、Space を押したまま運んで離したら置けるようにする
+	const { listRef, setKeyboardDragging, isKeyboardDragging } = useHoldSpaceToDrop();
+
+	// ↑↓ で、前後のメモにフォーカスを移す（Enter で開く）。持ち上げている間の ↑↓ は、dnd-kit が「動かす」に使うので何もしない
+	const moveFocus = (event: KeyboardEvent<HTMLUListElement>) => {
+		if (isKeyboardDragging() || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+		const links = [...(listRef.current?.querySelectorAll<HTMLAnchorElement>("li > a") ?? [])];
+		const current = links.findIndex((link) => link === document.activeElement);
+		if (current === -1) return;
+		const next = links[current + (event.key === "ArrowDown" ? 1 : -1)];
+		event.preventDefault(); // ページのスクロールを止める
+		next?.focus();
+	};
 	// 削除の確認ダイアログを出しているメモ
 	const [deleting, setDeleting] = useState<Article | undefined>(undefined);
 	const currentId = Number(params.id);
+
+	const sensors = useSensors(
+		// 5px 動かしてから、ドラッグを始める（ただのクリックでは、これまでどおりメモを開く）
+		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+			// 持ち上げるのは Space だけ（初期設定では Enter でも持ち上がるが、リンクの Enter は「メモを開く」のまま残す）
+			keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+		}),
+	);
+
+	const handleDragEnd = ({ active, over }: DragEndEvent) => {
+		setKeyboardDragging(false);
+		if (!memos || !over || active.id === over.id) return;
+		const from = memos.findIndex((memo) => memo.id === active.id);
+		const to = memos.findIndex((memo) => memo.id === over.id);
+		reorderMemos(arrayMove(memos, from, to).map((memo) => memo.id));
+	};
 
 	const remove = async (memo: Article) => {
 		setDeleting(undefined);
@@ -107,41 +186,40 @@ export default function Sidebar() {
 				)}
 				{memos?.length === 0 && <p className="px-2 text-sm text-muted-foreground">メモがありません</p>}
 
-				<ul className="space-y-0.5">
-					{memos?.map((memo) => {
-						const active = memo.id === currentId;
-						return (
-							<li key={memo.id} className="group relative">
-								<Link
-									href={`/memos/${memo.id}`}
-									aria-current={active ? "page" : undefined}
-									className={cn(
-										"flex h-8 items-center gap-2 rounded-md pl-2 pr-8 text-sm hover:bg-sidebar-accent",
-										active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-									)}
-								>
-									<FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-									<span className={cn("truncate", !memo.title && "text-muted-foreground")}>
-										{titleOf(memo)}
-									</span>
-								</Link>
-								{/* 削除ボタンはリンクの外に置き、押してもメモを開かないようにする。マウスを乗せた行と、開いている行に出す */}
-								<Button
-									variant="ghost"
-									size="icon-xs"
-									aria-label={`「${titleOf(memo)}」を削除`}
-									onClick={() => setDeleting(memo)}
-									className={cn(
-										"absolute right-1 top-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100",
-										active && "opacity-100",
-									)}
-								>
-									<Trash2Icon />
-								</Button>
-							</li>
-						);
-					})}
-				</ul>
+				{memos && (
+					<DndContext
+						// サーバーで作った HTML と、ブラウザでの表示の id をそろえる（ないと読み込み時に警告が出る）
+						id="memo-list"
+						sensors={sensors}
+						collisionDetection={closestCenter}
+						// 上下にだけ、一覧の中でだけ動かせる
+						modifiers={[restrictToVerticalAxis, restrictToParentElement]}
+						accessibility={dndAccessibility}
+						onDragStart={({ activatorEvent }) => {
+							if (activatorEvent instanceof KeyboardEvent) {
+								setKeyboardDragging(true);
+								return;
+							}
+							// マウスや指で動かしたときだけ（キーボードでは、離したときのクリックが起きない）
+							preventNextClick();
+						}}
+						onDragEnd={handleDragEnd}
+						onDragCancel={() => setKeyboardDragging(false)}
+					>
+						<SortableContext items={memos.map((memo) => memo.id)} strategy={verticalListSortingStrategy}>
+							<ul ref={listRef} className="space-y-0.5" onKeyDown={moveFocus}>
+								{memos.map((memo) => (
+									<MemoListItem
+										key={memo.id}
+										memo={memo}
+										active={memo.id === currentId}
+										onDelete={setDeleting}
+									/>
+								))}
+							</ul>
+						</SortableContext>
+					</DndContext>
+				)}
 			</nav>
 
 			<DeleteMemoDialog memo={deleting} onCancel={() => setDeleting(undefined)} onConfirm={remove} />

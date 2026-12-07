@@ -1,5 +1,6 @@
 "use client";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { useApi } from "@/app/hooks/useApi";
 import type { Article, ListArticlesResponse } from "@/app/types/Article";
 
@@ -20,6 +21,8 @@ type MemosContextValue = {
 	updateMemo: (memo: Article) => void;
 	// 一覧から消す
 	removeMemo: (id: number) => void;
+	// サイドバーでドラッグしたあとの並び順（メモの ID を上から順に）にして、保存する
+	reorderMemos: (ids: number[]) => void;
 };
 
 const MemosContext = createContext<MemosContextValue | undefined>(undefined);
@@ -29,17 +32,23 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 	const [memos, setMemos] = useState<Article[] | undefined>(undefined);
 	const [loadError, setLoadError] = useState("");
 
-	// 一覧を取得する（API が作成日時の新しい順に並べて返す。本文も入っているので、開くときに取り直さない）
+	// 一覧を取得する（API がサイドバーの並び順で返す。本文も入っているので、開くときに取り直さない）
+	const loadMemos = useCallback(
+		() =>
+			api("/articles")
+				.then(async (response) => {
+					if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
+					if (!response.ok) throw new Error();
+					const data: ListArticlesResponse = await response.json();
+					setMemos(data.items);
+				})
+				.catch(() => setLoadError(errorMessage)),
+		[api],
+	);
+
 	useEffect(() => {
-		api("/articles")
-			.then(async (response) => {
-				if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
-				if (!response.ok) throw new Error();
-				const data: ListArticlesResponse = await response.json();
-				setMemos(data.items);
-			})
-			.catch(() => setLoadError(errorMessage));
-	}, [api]);
+		loadMemos();
+	}, [loadMemos]);
 
 	const createMemo = useCallback(async () => {
 		// タイトルは空で作る（押した瞬間に書き始められるように。画面では「無題」と表示する）
@@ -61,8 +70,34 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 		setMemos((current) => current?.filter((item) => item.id !== id));
 	}, []);
 
+	const reorderMemos = useCallback(
+		async (ids: number[]) => {
+			// 先に画面の並びを変えてから保存する（API の返事を待たずに、落とした場所にすぐ並ぶように）
+			const previous = memos;
+			const byId = new Map(memos?.map((memo) => [memo.id, memo]));
+			setMemos(ids.flatMap((id) => byId.get(id) ?? []));
+			try {
+				const response = await api("/articles/order", { method: "PUT", body: JSON.stringify({ ids }) });
+				if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
+				// 409：別のタブでメモを足したり消したりして、この画面の一覧が古い。一覧を取り直す
+				if (response.status === 409) {
+					toast.error("メモの一覧が変わっていたので、読み込み直しました。もう一度並べ替えてください");
+					await loadMemos();
+					return;
+				}
+				if (!response.ok) throw new Error();
+				// 返ってきた一覧では置き換えない（まだ保存していないタイトルの入力が、古いタイトルに戻ってしまうため）
+			} catch {
+				// 保存できなかったら、元の並びに戻す
+				setMemos(previous);
+				toast.error(errorMessage);
+			}
+		},
+		[api, memos, loadMemos],
+	);
+
 	return (
-		<MemosContext.Provider value={{ memos, loadError, createMemo, updateMemo, removeMemo }}>
+		<MemosContext.Provider value={{ memos, loadError, createMemo, updateMemo, removeMemo, reorderMemos }}>
 			{children}
 		</MemosContext.Provider>
 	);
