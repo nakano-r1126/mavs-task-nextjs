@@ -82,14 +82,14 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 
 	return (
 		<div className="flex min-h-full flex-col">
-			<div className="sticky top-0 flex h-12 items-center gap-4 bg-background/90 px-6 text-xs text-muted-foreground backdrop-blur">
+			<div className="sticky top-0 z-10 flex h-12 items-center gap-4 border-b border-border/60 bg-background/90 px-6 text-xs text-muted-foreground backdrop-blur">
 				<nav aria-label="このメモの場所" className="min-w-0 flex-1">
 					<ol className="flex min-w-0 items-center gap-1">
 						{ancestors.map((ancestor) => (
 							<li key={ancestor.id} className="flex min-w-0 items-center gap-1">
 								<Link
 									href={`/memos/${ancestor.id}`}
-									className="truncate rounded px-1 py-0.5 hover:bg-accent hover:text-foreground"
+									className="truncate rounded px-1 py-0.5 hover:bg-accent hover:text-accent-foreground"
 								>
 									{titleOf(ancestor)}
 								</Link>
@@ -101,7 +101,7 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 				<SaveIndicator status={status} updatedAt={updatedAt} />
 			</div>
 
-			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 pt-8 sm:px-12">
+			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 pt-10 sm:px-12">
 				{/* DB の列が 255 文字までなので、それ以上は打てないようにする（API でも同じルールで確かめる） */}
 				<input
 					aria-label="タイトル"

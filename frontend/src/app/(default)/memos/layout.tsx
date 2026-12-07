@@ -15,9 +15,10 @@ export default function MemosLayout({ children }: { children: React.ReactNode })
 
 	return (
 		<MemosProvider>
-			<div className="flex h-screen">
+			{/* 画面全体をサイドバーの色にし、右のエディターを角の丸い白い「紙」として浮かせる */}
+			<div className="flex h-screen bg-sidebar">
 				<Sidebar />
-				<main className="flex-1 overflow-y-auto">{children}</main>
+				<main className="my-2 mr-2 flex-1 overflow-y-auto rounded-2xl border bg-background shadow-sm">{children}</main>
 			</div>
 		</MemosProvider>
 	);

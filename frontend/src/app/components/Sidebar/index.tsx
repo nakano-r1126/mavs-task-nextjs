@@ -4,12 +4,11 @@ import { useParams, useRouter } from "next/navigation";
 import { ChevronsUpDownIcon, LogOutIcon, PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import BrandLogo from "@/app/components/BrandLogo";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
@@ -34,8 +33,9 @@ import type { Section } from "@/app/types/Section";
 type Naming = { mode: "create" } | { mode: "rename"; section: Section };
 
 /**
- * 左のサイドバー：ユーザーのメニュー、新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
+ * 左のサイドバー：ロゴと新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
  * 一覧は、決まった置き場所の「メモ」と、ユーザーが作ったセクション（名前の変更・並べ替え・削除ができる）の見出しで分ける
+ * 一番下に、ユーザーのメニュー（ログアウト）
  */
 export default function Sidebar() {
 	const router = useRouter();
@@ -193,36 +193,10 @@ export default function Sidebar() {
 	};
 
 	return (
-		<aside className="flex h-full w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
-			<div className="p-2">
-				<DropdownMenu>
-					<DropdownMenuTrigger asChild>
-						<Button variant="ghost" className="h-10 w-full justify-start gap-2 px-2">
-							<span className="flex size-6 items-center justify-center rounded-md bg-primary text-xs text-primary-foreground">
-								{loginData?.name.slice(0, 1)}
-							</span>
-							<span className="truncate">{loginData?.name}</span>
-							<ChevronsUpDownIcon className="ml-auto text-muted-foreground" />
-						</Button>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent align="start" className="w-60">
-						<DropdownMenuLabel className="truncate font-normal text-muted-foreground">
-							{loginData?.email}
-						</DropdownMenuLabel>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem onSelect={logout}>
-							<LogOutIcon />
-							ログアウト
-						</DropdownMenuItem>
-					</DropdownMenuContent>
-				</DropdownMenu>
-
-				<Button
-					variant="ghost"
-					className="mt-1 w-full justify-start gap-2 px-2 text-muted-foreground"
-					onClick={() => create()}
-					disabled={creating}
-				>
+		<aside className="flex h-full w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
+			<div className="grid gap-3 p-3">
+				<BrandLogo className="px-1 pt-1" />
+				<Button className="w-full shadow-sm" onClick={() => create()} disabled={creating}>
 					<PlusIcon />
 					新しいメモ
 				</Button>
@@ -286,7 +260,7 @@ export default function Sidebar() {
 					<Button
 						variant="ghost"
 						size="sm"
-						className="mt-3 w-full justify-start gap-2 px-2 text-muted-foreground"
+						className="mt-3 w-full justify-start gap-2 px-2 text-muted-foreground hover:bg-sidebar-accent"
 						onClick={() => openNaming({ mode: "create" })}
 					>
 						<PlusIcon />
@@ -294,6 +268,30 @@ export default function Sidebar() {
 					</Button>
 				)}
 			</nav>
+
+			{/* ユーザーのメニューは下に置く（上はロゴと「新しいメモ」。よく使う操作を上にまとめる） */}
+			<div className="border-t border-sidebar-border p-2">
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button variant="ghost" className="h-11 w-full justify-start gap-2 px-2 hover:bg-sidebar-accent">
+							<span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+								{loginData?.name.slice(0, 1)}
+							</span>
+							<span className="grid min-w-0 text-left leading-tight">
+								<span className="truncate text-sm">{loginData?.name}</span>
+								<span className="truncate text-xs font-normal text-muted-foreground">{loginData?.email}</span>
+							</span>
+							<ChevronsUpDownIcon className="ml-auto text-muted-foreground" />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent side="top" align="start" className="w-60">
+						<DropdownMenuItem onSelect={logout}>
+							<LogOutIcon />
+							ログアウト
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</div>
 
 			<DeleteMemoDialog
 				memo={deleting}
