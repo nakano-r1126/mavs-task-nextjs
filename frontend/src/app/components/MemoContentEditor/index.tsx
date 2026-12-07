@@ -1,110 +1,89 @@
 "use client";
 import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
-import {
-	BlockNoteEditor,
-	BlockNoteSchema,
-	defaultBlockSpecs,
-	defaultStyleSpecs,
-	filterSuggestionItems,
-} from "@blocknote/core";
+import { BlockNoteEditor, BlockNoteSchema, defaultBlockSpecs, filterSuggestionItems } from "@blocknote/core";
 import { ja } from "@blocknote/core/locales";
-import {
-	BasicTextStyleButton,
-	BlockTypeSelect,
-	CreateLinkButton,
-	DragHandleMenu,
-	FormattingToolbar,
-	FormattingToolbarController,
-	NestBlockButton,
-	RemoveBlockItem,
-	SideMenu,
-	SideMenuController,
-	SuggestionMenuController,
-	UnnestBlockButton,
-	blockTypeSelectItems,
-	getDefaultReactSlashMenuItems,
-	useCreateBlockNote,
-} from "@blocknote/react";
+import { SuggestionMenuController, getDefaultReactSlashMenuItems, useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
 
 /**
- * 使えるブロックと文字の飾りを、マークダウンで表せるものだけに絞る
- * 本文はマークダウンの文字列で保存するので、表せないもの（色・下線・画像・トグルなど）を使えると、
- * 保存して開き直したときに消えてしまうため
+ * 使えるブロック。画像・動画・音声・ファイルだけを外す（アップロード先がなく、URL で貼ると外部のサイトから読み込むため）
+ * 文字の飾り（太字・下線・文字の色・背景の色など）は、標準のものをすべて使う
+ * 「/」のメニューと、ブロックの種類の切り替えは、ここにあるブロックの項目だけを自動で出す
  */
-const schema = BlockNoteSchema.create({
-	blockSpecs: {
-		paragraph: defaultBlockSpecs.paragraph,
-		heading: defaultBlockSpecs.heading,
-		bulletListItem: defaultBlockSpecs.bulletListItem,
-		numberedListItem: defaultBlockSpecs.numberedListItem,
-		checkListItem: defaultBlockSpecs.checkListItem,
-		quote: defaultBlockSpecs.quote,
-		codeBlock: defaultBlockSpecs.codeBlock,
-		divider: defaultBlockSpecs.divider,
-	},
-	styleSpecs: {
-		bold: defaultStyleSpecs.bold,
-		italic: defaultStyleSpecs.italic,
-		strike: defaultStyleSpecs.strike,
-		code: defaultStyleSpecs.code,
-	},
-});
+const { audio, file, image, video, ...blockSpecs } = defaultBlockSpecs;
+const schema = BlockNoteSchema.create({ blockSpecs });
 
-// 「/」のメニューから外す項目
-// - 折りたたみの見出し：マークダウンでは表せない
-// - 絵文字：絵文字のデータを外部の CDN から読み込む
+type MemoBlock = typeof schema.PartialBlock;
+
+// 「/」のメニューから外す項目：絵文字（絵文字のデータを外部の CDN から読み込む）
 // （React 用の項目には key がないので、日本語の辞書にある項目名で見分ける）
-const hiddenSlashMenuItems = new Set([
-	ja.slash_menu.toggle_heading.title,
-	ja.slash_menu.toggle_heading_2.title,
-	ja.slash_menu.toggle_heading_3.title,
-	ja.slash_menu.emoji.title,
-]);
+const hiddenSlashMenuItems = new Set([ja.slash_menu.emoji.title]);
 
-// ブロックの取っ手（⠿）を押したときのメニュー。「色を変更」はマークダウンで表せないので外し、「削除」だけにする
-const MemoDragHandleMenu = () => (
-	<DragHandleMenu>
-		<RemoveBlockItem>{ja.drag_handle.delete_menuitem}</RemoveBlockItem>
-	</DragHandleMenu>
-);
+// 保存されていた JSON が、このエディターのブロックの形か（種類がスキーマにあり、中のブロックも同じ形か）
+// 形が違うものを渡すとエディターが作れないので、先に確かめる
+const isBlock = (value: unknown): value is MemoBlock =>
+	typeof value === "object" &&
+	value !== null &&
+	"type" in value &&
+	typeof value.type === "string" &&
+	value.type in schema.blockSchema &&
+	(!("children" in value) || isBlockList(value.children));
+
+const isBlockList = (value: unknown): value is MemoBlock[] => Array.isArray(value) && value.every(isBlock);
+
+// JSON として読めて、ブロックの形なら、そのブロックを返す（読めなければ undefined）
+const parseBlocks = (content: string) => {
+	try {
+		const value: unknown = JSON.parse(content);
+		return isBlockList(value) ? value : undefined;
+	} catch {
+		return undefined;
+	}
+};
 
 // マークダウンをブロックに変える専用のエディター（画面には出さない）
-// 開いたときの本文を、エディターを作る時点で入れるために使う（あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため）
-const parser = BlockNoteEditor.create({ schema });
+// 本文を JSON で保存する前に作ったメモ（マークダウン）や、API から直接書いた本文を開くために使う
+const markdownParser = BlockNoteEditor.create({ schema });
 
-// 空のメモは、エディターの初期値（空の段落 1 つ）のままにする
-const toBlocks = (markdown: string) => {
-	const blocks = parser.tryParseMarkdownToBlocks(markdown);
+/**
+ * 保存されていた本文を、エディターのブロックにする
+ * - ブロックの JSON（今の保存の形）なら、そのまま使う
+ * - それ以外は、マークダウン（前の保存の形）として読む。普通の文章も、そのまま段落になる
+ * 空のメモは、エディターの初期値（空の段落 1 つ）のままにする
+ */
+const toBlocks = (content: string) => {
+	if (content.trim() === "") return undefined;
+	const blocks = parseBlocks(content) ?? markdownParser.tryParseMarkdownToBlocks(content);
 	return blocks.length > 0 ? blocks : undefined;
 };
 
 type Props = {
-	// 開いたときの本文（マークダウン）
-	markdown: string;
-	// 本文が変わるたびに、マークダウンにして渡す
-	onChange: (markdown: string) => void;
+	// 開いたときの本文（ブロックの JSON。前に保存したメモはマークダウン）
+	content: string;
+	// 本文が変わるたびに、ブロックの JSON にして渡す
+	onChange: (content: string) => void;
 	// タイトルで Enter を押したときに本文へ移れるよう、フォーカスする関数を親に渡す
 	focusRef: RefObject<(() => void) | null>;
 };
 
 /**
  * 本文のブロックエディター（BlockNote）
+ * 本文は、エディターのブロックをそのまま JSON にして保存する（ブロックの入れ子・色・トグルなども、開き直したときに元どおりになる）
  * ブラウザでしか動かないので、親からは next/dynamic の ssr: false で読み込む
  */
-export default function MemoContentEditor({ markdown, onChange, focusRef }: Props) {
+export default function MemoContentEditor({ content, onChange, focusRef }: Props) {
 	// 開いたときの本文を入れてエディターを作る（メモを切り替えると、親が key を変えてこの部品ごと作り直す）
-	// （変換は最初の 1 回だけでよいので、useState の初期化関数で行う）
-	const [initialContent] = useState(() => toBlocks(markdown));
+	// あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため、作る時点で入れる。変換は最初の 1 回だけでよいので、useState の初期化関数で行う
+	const [initialContent] = useState(() => toBlocks(content));
 	// メニューなどの表示は日本語にする
 	const editor = useCreateBlockNote({ schema, initialContent, dictionary: ja });
-	// 最後に親へ渡した本文。マークダウンに直すと、保存されていた文字列と書き方が少し変わる（"-" が "*" になるなど）ので、
-	// 開いた時点の本文を基準にし、それと変わったときだけ保存する（開いただけで保存が走らないように）
-	const lastMarkdown = useRef<string | null>(null);
+	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
+	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
+	const lastContent = useRef<string | null>(null);
 
 	useEffect(() => {
-		lastMarkdown.current = editor.blocksToMarkdownLossy(editor.document);
+		lastContent.current = JSON.stringify(editor.document);
 		focusRef.current = () => editor.focus();
 	}, [editor, focusRef]);
 
@@ -123,38 +102,16 @@ export default function MemoContentEditor({ markdown, onChange, focusRef }: Prop
 				editor={editor}
 				// 絵文字のピッカーは、絵文字のデータを外部の CDN から読み込むので使わない
 				emojiPicker={false}
-				// 「/」のメニューは、外す項目を除いたものを自分で出す
+				// 「/」のメニューは、絵文字を除いたものを自分で出す
 				slashMenu={false}
-				// 文字を選んだときのバーも、マークダウンで表せないもの（左右・中央揃え）を除いて自分で出す
-				formattingToolbar={false}
-				// ブロックの取っ手のメニューも、「色を変更」を除いて自分で出す
-				sideMenu={false}
 				theme="light"
 				onChange={() => {
-					const next = editor.blocksToMarkdownLossy(editor.document);
-					if (next === lastMarkdown.current) return;
-					lastMarkdown.current = next;
+					const next = JSON.stringify(editor.document);
+					if (next === lastContent.current) return;
+					lastContent.current = next;
 					onChange(next);
 				}}
 			>
-				<SideMenuController sideMenu={() => <SideMenu dragHandleMenu={MemoDragHandleMenu} />} />
-				<FormattingToolbarController
-					formattingToolbar={() => (
-						<FormattingToolbar>
-							{/* ブロックの種類の切り替えからも、折りたたみの見出しを外す（マークダウンでは表せない） */}
-							<BlockTypeSelect
-								items={blockTypeSelectItems(editor).filter((item) => item.props?.isToggleable !== true)}
-							/>
-							<BasicTextStyleButton basicTextStyle="bold" />
-							<BasicTextStyleButton basicTextStyle="italic" />
-							<BasicTextStyleButton basicTextStyle="strike" />
-							<BasicTextStyleButton basicTextStyle="code" />
-							<NestBlockButton />
-							<UnnestBlockButton />
-							<CreateLinkButton />
-						</FormattingToolbar>
-					)}
-				/>
 				<SuggestionMenuController
 					triggerCharacter="/"
 					getItems={async (query) =>

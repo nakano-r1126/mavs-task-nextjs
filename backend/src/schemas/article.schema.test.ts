@@ -30,6 +30,11 @@ describe('メモの作成・更新の入力のバリデーション（CreateArti
       expect(schema.safeParse({ title: 'a', content: '' }).success).toBe(true);
     });
 
+    it('本文（ブロックの JSON の文字列）は、空白も含めて手を加えずに受け取る', () => {
+      const content = ' [{"type":"paragraph","content":"  牛乳  "}]\n';
+      expect(schema.parse({ title: 'a', content }).content).toBe(content);
+    });
+
     it.each([
       { label: '空', title: '' },
       { label: '空白だけ', title: '   ' },

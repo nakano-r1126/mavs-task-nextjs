@@ -23,10 +23,15 @@ export const Article = z
       .trim()
       .max(255, 'タイトルは 255 文字以内で入力してください')
       .openapi({ example: '買い物リスト' }),
-    // 本文は空でもよい
+    // 本文は空でもよい。中身（ブロックの JSON）の形は確かめない（形を決めるのは画面のエディターで、API は文字列として保存するだけにする）
     content: z
       .string('本文は文字列で入力してください')
-      .openapi({ description: '本文（マークダウン。画面のブロックのエディターが書き出す）', example: '# 買い物\n\n* [ ] 牛乳\n* [x] 卵' }),
+      .openapi({
+        description:
+          '本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。' +
+          'JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する',
+        example: '[{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]',
+      }),
     parentId: ParentId,
     createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
     updatedAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
