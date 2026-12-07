@@ -62,6 +62,8 @@ cd frontend && npm install
 [ -f .env ] || cp .env.example .env  # 既存の .env は上書きしない
 cd ../backend && npm install         # Prisma クライアント（src/generated/prisma）も生成される
 npm run env:setup                    # .env を作り、JWT_SECRET（トークンの署名の鍵）を自動で入れる。既存の値は変えない
+cd ../e2e && npm install             # E2E テスト（Playwright）
+npm run install:browser              # テスト用の Chromium（約 150MB）。PC ごとに初めてだけ。ダウンロードなのでユーザーに確認してから
 cd ..
 ```
 
@@ -82,6 +84,21 @@ docker compose up --build
 - http://localhost:3000/signin で `sample@test.com` / `password` でログインでき、サイドバーの左下に名前とメールアドレスが出る
 - http://localhost:3001 で API が応答する（ログに `API Server Start`。`/` にはルートがないので `Cannot GET /`（404）が返るのが正常）
 
+## 5. E2E テストで全体を確かめる
+
+アプリを起動したまま、別のターミナルで実行する。
+
+```bash
+cd e2e
+npm test          # 8 件、1 分ほど。テストのたびに新しいユーザーを登録するので、sample のデータは変わらない
+npm run report    # 結果を HTML で開く（普段のブラウザで開く）
+```
+
+- 8 件すべて通れば、画面・API・DB がつながって動いている
+- 「http://localhost:3000 に接続できません」で止まったら、アプリが起動していない（4 を先に）
+- 初めて開く画面のコンパイルに時間がかかるので、テストの前に `global-setup.ts` が画面を 1 回ずつ開く（数十秒待つことがある）
+- トレース（操作の記録）の再生画面は Service Worker が要るので、Claude アプリの中のブラウザでは開けない。普段の Chrome などで開く
+
 ## よくあるトラブル
 
 - **画面が移らない・「読み込み中…」や「移動しています…」のまま**：開発用のサーバーがコンパイル中のことが多い（ファイルを直した直後は数十秒かかることがある）。`docker compose logs -f mavs-task` で `Compiled` が出るまで待つ。発表の前には、使う画面を一度ずつ開いておく
@@ -90,6 +107,8 @@ docker compose up --build
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
 - **テーブルがない・テストユーザーでログインできない**：テーブルとテストユーザーは、backend の起動時に Prisma（`npm run db:setup`：マイグレーションの適用と seed）が作る。`docker logs mavs-task-api` でエラーを確認する。DB を作り直すときは `docker compose down -v` のあと `docker compose up --build`（DB のデータが消えるので、先にユーザーに確認する）
 - **フロントの変更が反映されない・新しく足したページが 404 になる**：`CHOKIDAR_USEPOLLING=true` と `WATCHPACK_POLLING=true` が設定済み（docker-compose.yml を変えたら `docker compose up -d mavs-task` で作り直す）。それでもだめなら `docker compose restart mavs-task`
+- **`npm run install:browser` が証明書のエラーで止まる**：通信を検査するプロキシがあるネットワークで起きることがある。証明書の確認を止める設定（`NODE_TLS_REJECT_UNAUTHORIZED=0`）を勝手に入れず、ユーザーに伝える
+- **E2E が待ち時間を超えて落ちる**：開発用のサーバーの初めてのコンパイルが遅いだけのことが多い。もう一度 `npm test` を実行する。失敗したテストは `test-results/` にスクリーンショットとトレースが残る
 - **backend のパッケージを足したのにコンテナで見つからない**：`node_modules` は名前付きボリュームに残る。`docker compose rm -sf mavs-task-api`、`docker volume rm mavs-task-nextjs_mavs-task-api-molules`、`docker compose up -d --build mavs-task-api` の順で作り直す（DB には影響しない）
 
 ## Windows の注意

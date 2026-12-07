@@ -90,6 +90,16 @@ cd frontend && npm run lint && npm run typecheck
 
 同じチェック（とビルド）を、PR と main への push のたびに GitHub Actions が実行します。
 
+### E2E（Playwright）
+
+```bash
+cd e2e
+npm install
+npm run install:browser   # 初めてだけ。テスト用の Chromium（約 150MB）を入れる
+npm test                  # アプリ（docker compose up）を起動してから実行する
+npm run report            # 結果を HTML で開く
+```
+
 ### DB を初期化し直す
 
 ```bash
@@ -116,6 +126,7 @@ backend/         Express + Prisma（API）              → http://localhost:300
   src/services/    サービス
   src/schemas/     入出力のスキーマ（zod）
   src/middleware/  認証・エラー処理
+e2e/             E2E テスト（Playwright）。本物のブラウザと DB で画面の流れを確かめる
 docs/            ドキュメント
 .github/         CI（GitHub Actions）と PR のテンプレート
 .claude/skills/  AI（Claude Code）に作業の手順を教えるファイル

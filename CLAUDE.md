@@ -34,6 +34,7 @@ backend/    Express 4 + Prisma 7 (TypeScript, ESM)                → http://loc
 postgres    PostgreSQL 12（テーブルは Prisma のマイグレーションで作る）
 pgadmin4    http://localhost（root@test.com / root）
 docs/api/   openapi.json（zod から生成した API 仕様。コミットする）
+e2e/        E2E テスト（Playwright 1.65.2。frontend・backend とは別の package.json。ホストで実行し、Docker で動かしているアプリにつなぐ）
 ```
 
 - API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（git には入れない。表示に使う Redoc の本体も HTML に埋め込む（`--inlineBundle`）ので、ネットにつながっていなくても開ける）
@@ -100,10 +101,11 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - テストの方針（テストピラミッド。種類ごとに確かめることを分け、同じことをくり返さない）
   - **単体テスト**：ルールの細部。`AuthService`（トークンの発行・検証）と、zod のスキーマ（入力のバリデーション：境界値・空白・文言）
   - **API テスト**（supertest）：HTTP の動き。`createApp()`（`src/app.ts`）にリクエストを送り、ルート → `handle()` → スキーマ → 認証 → Cookie のつながり、ステータス、本文の形を確かめる。サービスは `vi.mock` でモックにする（DB は使わない）。バリデーションは代表の 1 つだけ（細部は単体テスト）
-  - **E2E**（Playwright、これから）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行）
+  - **E2E**（Playwright、`e2e/`）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行。CI では動かさない）。テストのたびに新しいユーザーを API で登録して使い、sample などのデータを書き換えない。画面の流れを見るテスト以外は、準備を API で行う
   - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
   - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）、`UserService` のパスワードの変更（今のパスワードを確かめること）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`・`UserService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
 - テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
+- E2E：`docker compose up` でアプリを起動してから、`cd e2e && npm install && npm run install:browser`（初めてだけ）→ `npm test`（`npm run report` で結果を HTML で開く。`playwright-report/`・`test-results/` は git に入れない）
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
