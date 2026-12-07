@@ -267,7 +267,135 @@ export interface paths {
                 };
             };
         };
-        put?: never;
+        /**
+         * ログイン中のユーザーの名前を変える
+         * @description 変えられるのはトークンのユーザー本人だけ。メールアドレスはサインインに使う ID なので変えない
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["UpdateProfileBody"];
+                };
+            };
+            responses: {
+                /** @description 変更したユーザー */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * ログイン中のユーザーのパスワードを変える
+         * @description 今のパスワードが正しいときだけ変える。違えば 400（issues の path は body.currentPassword）。新しいパスワードのルールは登録と同じ
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordBody"];
+                };
+            };
+            responses: {
+                /** @description パスワードを変えたユーザー（パスワードは返さない） */
+                200: {
+                    headers: {
+                        /** @description トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない */
+                        "Set-Cookie"?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description 入力内容が正しくない */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description 認証されていない・トークンが無効 */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description サーバーのエラー */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -1197,6 +1325,16 @@ export interface components {
              * @example sample@test.com
              */
             email: string;
+        };
+        UpdateProfileBody: {
+            /** @example sample */
+            name: string;
+        };
+        ChangePasswordBody: {
+            /** @example password */
+            currentPassword: string;
+            /** @example newpassword123 */
+            newPassword: string;
         };
         ListArticlesResponse: {
             items: components["schemas"]["ArticleResponse"][];

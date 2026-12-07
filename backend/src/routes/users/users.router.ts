@@ -1,5 +1,11 @@
 import { createApiRouter } from '../apiRouter.js';
-import { CreateUserBody, CreateUserResponse, UserResponse } from '../../schemas/user.schema.js';
+import {
+  ChangePasswordBody,
+  CreateUserBody,
+  CreateUserResponse,
+  UpdateProfileBody,
+  UserResponse,
+} from '../../schemas/user.schema.js';
 import { UnauthorizedException } from '../../error.exceptions.js';
 import UserService from '../../services/users/UserService.js';
 
@@ -55,6 +61,47 @@ route(
     const user = await userService.getUser(jwtPayload.userId);
     if (!user) throw new UnauthorizedException();
     return user;
+  }
+);
+
+/**
+ * ユーザー名の変更（設定ページ。メールアドレスは変えない）
+ */
+route(
+  {
+    method: 'put',
+    path: '/me',
+    summary: 'ログイン中のユーザーの名前を変える',
+    description: '変えられるのはトークンのユーザー本人だけ。メールアドレスはサインインに使う ID なので変えない',
+    auth: true,
+    request: { body: UpdateProfileBody },
+    response: UserResponse,
+    responseDescription: '変更したユーザー',
+  },
+  async ({ body }, { jwtPayload }) => {
+    if (!jwtPayload) throw new UnauthorizedException();
+    return userService.updateProfile(jwtPayload.userId, body);
+  }
+);
+
+/**
+ * パスワードの変更（設定ページ）
+ */
+route(
+  {
+    method: 'put',
+    path: '/me/password',
+    summary: 'ログイン中のユーザーのパスワードを変える',
+    description:
+      '今のパスワードが正しいときだけ変える。違えば 400（issues の path は body.currentPassword）。新しいパスワードのルールは登録と同じ',
+    auth: true,
+    request: { body: ChangePasswordBody },
+    response: UserResponse,
+    responseDescription: 'パスワードを変えたユーザー（パスワードは返さない）',
+  },
+  async ({ body }, { jwtPayload }) => {
+    if (!jwtPayload) throw new UnauthorizedException();
+    return userService.changePassword(jwtPayload.userId, body);
   }
 );
 

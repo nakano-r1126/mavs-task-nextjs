@@ -12,6 +12,7 @@
 
 ### 任意
 - [x] ユーザー登録（ユーザー名・メールアドレス・パスワード）… `POST /users`、画面は `/signup`
+- [x] 設定（ユーザー名・パスワードの変更。メールアドレスは表示だけ）… `PUT /users/me`・`PUT /users/me/password`、画面は `/settings`（サイドバーのユーザーのメニューから）
 - [ ] その他、アプリに必要と思う機能（フレームワーク移行や AI を使った開発環境なども自由）
 
 ### 提出物
@@ -77,6 +78,7 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 ### 認証の流れ
 1. `POST /auth/signin` に `{ email, password }` を送る → トークンが **httpOnly の Cookie**（名前 `token`）で発行され、本文はユーザー `{ id, name, email }`（本文にトークンは入れない）。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）。照合は `UserService.authenticate`（email で 1 人を探してから bcrypt で照合。見つからないときもダミーのハッシュで照合して、返事の速さで登録済みかが分からないようにする）
    - ユーザー登録 `POST /users`（201）でも、同じくトークンを Cookie で発行し、そのままログインした状態にする。メールアドレスが登録済みなら 409（DB の UNIQUE 制約の違反 P2002 を `ConflictException` に変える）
+   - 設定：`PUT /users/me`（名前だけ。メールアドレスはサインインに使う ID なので変えない）、`PUT /users/me/password`（今のパスワードが違えば **400**。401 にすると画面がサインインへ移ってしまうため）。どちらもトークンのユーザー本人だけを変える。入力のルールは登録と同じ（backend は `user.schema.ts` の項目ごとのルール、frontend は `lib/userRules.ts` を共有）
 2. フロントはトークンを持たない（読めない）。`LoginContext`（`frontend/src/app/contexts/login.tsx`）にはユーザーだけを入れる。API は `lib/api.ts` の `apiFetch()` で呼ぶ（`credentials: 'include'` でブラウザが Cookie を付ける）
 3. ページを開いたとき（再読み込み・URL を直接開く・新しいタブ）だけ、`GET /users/me` でログインしているかを確かめる。確認中は `checking` が true
 4. 認証が必要な API は `middleware/authenticate.ts` が Cookie のトークンを検証し、`req.jwtPayload` に `{ userId }` を入れる（ない・不正・期限切れなら 401）。有効なら、期限を延ばしたトークンを Cookie で発行し直す（スライディング。操作している間はログインが続く）
@@ -100,7 +102,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
   - **API テスト**（supertest）：HTTP の動き。`createApp()`（`src/app.ts`）にリクエストを送り、ルート → `handle()` → スキーマ → 認証 → Cookie のつながり、ステータス、本文の形を確かめる。サービスは `vi.mock` でモックにする（DB は使わない）。バリデーションは代表の 1 つだけ（細部は単体テスト）
   - **E2E**（Playwright、これから）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行）
   - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
-  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
+  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）、`UserService` のパスワードの変更（今のパスワードを確かめること）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`・`UserService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
 - テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく

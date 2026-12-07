@@ -1,16 +1,23 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.js';
-import { ConflictException } from '../../error.exceptions.js';
+import { BadRequestException, ConflictException } from '../../error.exceptions.js';
 import AuthService from '../../services/auth/AuthService.js';
 import { setCookiesOf, tokenCookieOf } from '../../test/auth.js';
 
 // DB を使う UserService はモックにする
-const userService = vi.hoisted(() => ({ createUser: vi.fn(), getUser: vi.fn() }));
+const userService = vi.hoisted(() => ({
+  createUser: vi.fn(),
+  getUser: vi.fn(),
+  updateProfile: vi.fn(),
+  changePassword: vi.fn(),
+}));
 vi.mock('../../services/users/UserService.js', () => ({
   default: class {
     createUser = userService.createUser;
     getUser = userService.getUser;
+    updateProfile = userService.updateProfile;
+    changePassword = userService.changePassword;
   },
 }));
 
@@ -119,5 +126,70 @@ describe('GET /users/me', () => {
     userService.getUser.mockResolvedValue(null);
     const response = await request(app).get('/users/me').set('Cookie', tokenCookieOf(1));
     expect(response.status).toBe(401);
+  });
+});
+
+describe('PUT /users/me', () => {
+  const profile = { name: '新しい名前' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('Cookie がなければ 401 で、変えない', async () => {
+    const response = await request(app).put('/users/me').send(profile);
+    expect(response.status).toBe(401);
+    expect(userService.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('トークンのユーザー ID と入力をサービスに渡し、変えたユーザーを返す（パスワードは返さない）', async () => {
+    userService.updateProfile.mockResolvedValue({ id: 1, ...profile, email: 'sample@test.com', password: 'hash' });
+
+    const response = await request(app)
+      .put('/users/me')
+      .set('Cookie', tokenCookieOf(1))
+      .send({ ...profile, id: 2, email: 'renamed@test.com' });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ id: 1, ...profile, email: 'sample@test.com' });
+    // 本文に id やメールアドレスを入れても、変えるのはトークンのユーザーの名前だけ
+    expect(userService.updateProfile).toHaveBeenCalledWith(1, profile);
+  });
+
+});
+
+describe('PUT /users/me/password', () => {
+  const input = { currentPassword: 'password', newPassword: 'newpassword123' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('Cookie がなければ 401 で、変えない', async () => {
+    const response = await request(app).put('/users/me/password').send(input);
+    expect(response.status).toBe(401);
+    expect(userService.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('トークンのユーザー ID と入力をサービスに渡し、ユーザーを返す（パスワードは返さない）', async () => {
+    userService.changePassword.mockResolvedValue({ ...sample, password: 'hash' });
+
+    const response = await request(app).put('/users/me/password').set('Cookie', tokenCookieOf(1)).send(input);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(sample);
+    expect(userService.changePassword).toHaveBeenCalledWith(1, input);
+  });
+
+  it('今のパスワードが違えば 400 で、どの項目かを issues で返す（401 にはしない）', async () => {
+    const message = '今のパスワードが正しくありません';
+    userService.changePassword.mockRejectedValue(
+      new BadRequestException(message, [{ path: 'body.currentPassword', message }])
+    );
+
+    const response = await request(app).put('/users/me/password').set('Cookie', tokenCookieOf(1)).send(input);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ message, issues: [{ path: 'body.currentPassword', message }] });
   });
 });
