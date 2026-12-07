@@ -1,5 +1,5 @@
 "use client";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ChevronsUpDownIcon, LogOutIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +15,8 @@ import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
 import MemoTree from "@/app/components/MemoTree";
 import DeleteSectionDialog from "@/app/components/DeleteSectionDialog";
 import MoveMemoDialog, { type MoveDestination } from "@/app/components/MoveMemoDialog";
+import SearchBox from "@/app/components/SearchBox";
+import SearchResults from "@/app/components/SearchResults";
 import SectionHeading from "@/app/components/SectionHeading";
 import SectionNameDialog from "@/app/components/SectionNameDialog";
 import { errorMessage, useMemos } from "@/app/contexts/memos";
@@ -25,6 +27,7 @@ import { useHoldSpaceToDrop } from "@/app/hooks/useHoldSpaceToDrop";
 import { useLoginData } from "@/app/hooks/useLoginData";
 import { apiFetch } from "@/app/lib/api";
 import { titleOf } from "@/app/lib/format";
+import { type SearchScope, searchMemos } from "@/app/lib/memoSearch";
 import { ancestorsOf, descendantIdsOf, sectionMemoIdsOf } from "@/app/lib/memoTree";
 import type { Article } from "@/app/types/Article";
 import type { Section } from "@/app/types/Section";
@@ -33,7 +36,7 @@ import type { Section } from "@/app/types/Section";
 type Naming = { mode: "create" } | { mode: "rename"; section: Section };
 
 /**
- * 左のサイドバー：ロゴと新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
+ * 左のサイドバー：ロゴと新しいメモ、検索、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
  * 一覧は、決まった置き場所の「メモ」と、ユーザーが作ったセクション（名前の変更・並べ替え・削除ができる）の見出しで分ける
  * 一番下に、ユーザーのメニュー（設定・ログアウト）
  */
@@ -67,6 +70,60 @@ export default function Sidebar() {
 	const [namingKey, setNamingKey] = useState(0);
 	const [deletingSection, setDeletingSection] = useState<Section | undefined>(undefined);
 	const currentId = Number(params.id);
+
+	// 検索：言葉を入れると、メモの木の代わりに結果を出す。メモを開いても言葉と結果は残る（このサイドバーはメモを切り替えても作り直さないため）
+	const [query, setQuery] = useState("");
+	const [scope, setScope] = useState<SearchScope>({ kind: "all" });
+	const searchInputRef = useRef<HTMLInputElement>(null);
+	const resultsRef = useRef<HTMLUListElement>(null);
+	const searching = query.trim() !== "";
+	// 範囲のセクションが消えたら、すべてのメモから探す
+	const activeScope = useMemo<SearchScope>(
+		() =>
+			scope.kind === "section" && scope.sectionId !== null && !sections?.some((section) => section.id === scope.sectionId)
+				? { kind: "all" }
+				: scope,
+		[scope, sections],
+	);
+	// 一覧（入力のたびに変わる）か、言葉か、範囲が変わったときだけ探し直す
+	const results = useMemo(
+		() => (memos && sections && searching ? searchMemos(memos, sections, query, activeScope) : []),
+		[memos, sections, searching, query, activeScope],
+	);
+
+	// ⌘K（Windows は Ctrl+K）で、どこからでも検索の欄へ移る
+	useEffect(() => {
+		const onKeyDown = (event: globalThis.KeyboardEvent) => {
+			if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+			event.preventDefault();
+			searchInputRef.current?.focus();
+			searchInputRef.current?.select();
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, []);
+
+	// 検索の欄のキー操作：↓ で結果へ移る、Enter で 1 件目を開く、Esc で言葉を消す
+	const handleSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (event.nativeEvent.isComposing) return; // 日本語の変換中の Enter などは、変換に使う
+		if (event.key === "ArrowDown") {
+			event.preventDefault();
+			resultsRef.current?.querySelector("a")?.focus();
+		} else if (event.key === "Enter" && results.length > 0) {
+			event.preventDefault();
+			router.push(`/memos/${results[0].memo.id}`);
+		} else if (event.key === "Escape") {
+			event.preventDefault();
+			setQuery("");
+		}
+	};
+
+	// セクションの見出しの「…」→「このセクション内を検索」：範囲をそのセクションにして、検索の欄へ移る
+	const searchInSection = (sectionId: number | null) => {
+		setScope({ kind: "section", sectionId });
+		searchInputRef.current?.focus();
+		searchInputRef.current?.select();
+	};
 
 	// 開いているメモの親・祖父母…を開く（URL を直接開いたときや、中にメモを作ったときに、サイドバーでも見えるように）
 	// 親の並びが変わったときだけ動かす（入力のたびに動かすと、閉じた親がすぐ開いてしまう）
@@ -200,6 +257,17 @@ export default function Sidebar() {
 					<PlusIcon />
 					新しいメモ
 				</Button>
+				{sections && (
+					<SearchBox
+						query={query}
+						onQueryChange={setQuery}
+						scope={activeScope}
+						onScopeChange={setScope}
+						sections={sections}
+						inputRef={searchInputRef}
+						onKeyDown={handleSearchKeyDown}
+					/>
+				)}
 			</div>
 
 			<nav className="flex-1 overflow-y-auto px-2 pb-4" aria-label="メモの一覧">
@@ -208,7 +276,16 @@ export default function Sidebar() {
 					<p className="px-2 text-sm text-muted-foreground">読み込み中…</p>
 				)}
 
-				{memos && sections && (
+				{memos && sections && searching && (
+					<SearchResults
+						results={results}
+						currentId={currentId}
+						listRef={resultsRef}
+						onLeaveTop={() => searchInputRef.current?.focus()}
+					/>
+				)}
+
+				{memos && sections && !searching && (
 					// キーボードの ↑↓ は、セクションをまたいで、上から順にメモを移る（handleKeyDown がこの中のリンクを順に見るため）
 					<div ref={listRef} onKeyDown={handleKeyDown} className="space-y-2">
 						{[{ id: null, name: "メモ" }, ...sections].map((place, index) => {
@@ -219,6 +296,7 @@ export default function Sidebar() {
 									<SectionHeading
 										name={place.name}
 										onCreateMemo={() => create(null, place.id)}
+										onSearch={() => searchInSection(place.id)}
 										menu={
 											place.id === null
 												? undefined
@@ -256,7 +334,7 @@ export default function Sidebar() {
 					</div>
 				)}
 
-				{memos && sections && (
+				{memos && sections && !searching && (
 					<Button
 						variant="ghost"
 						size="sm"

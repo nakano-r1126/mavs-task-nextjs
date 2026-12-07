@@ -1,5 +1,14 @@
 "use client";
-import { ArrowDownIcon, ArrowUpIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { useRef } from "react";
+import {
+	ArrowDownIcon,
+	ArrowUpIcon,
+	MoreHorizontalIcon,
+	PencilIcon,
+	PlusIcon,
+	SearchIcon,
+	Trash2Icon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -13,7 +22,9 @@ type Props = {
 	name: string;
 	// 「＋」：このセクションの一番上にメモを作る
 	onCreateMemo: () => void;
-	// 「…」のメニュー。「メモ」（決まった置き場所）には出さないので、渡さない
+	// 「…」→「このセクション内を検索」：範囲をこのセクションにして、検索の欄へ移る
+	onSearch: () => void;
+	// 「…」のメニューの、名前の変更・並べ替え・削除。「メモ」（決まった置き場所）にはないので、渡さない（検索だけが出る）
 	menu?: {
 		onRename: () => void;
 		// 一番上・一番下のときは undefined（押せなくする）
@@ -26,7 +37,10 @@ type Props = {
 /**
  * サイドバーのセクションの見出し（色の点＋名前）。マウスを乗せる（キーボードでフォーカスする）と、「…」のメニューと「＋」が出る
  */
-export default function SectionHeading({ name, onCreateMemo, menu }: Props) {
+export default function SectionHeading({ name, onCreateMemo, onSearch, menu }: Props) {
+	// 「このセクション内を検索」を選んだか。選んだときは、メニューを閉じたあとに「…」のボタンへフォーカスを戻さず、検索の欄へ移す
+	const searchRequested = useRef(false);
+
 	return (
 		<div className="group relative mt-2 flex h-7 items-center px-2">
 			{/* 見出しの前に小さな色の点を付け、メモの行と見分けやすくする */}
@@ -35,39 +49,56 @@ export default function SectionHeading({ name, onCreateMemo, menu }: Props) {
 				<span className="truncate">{name}</span>
 			</h2>
 			<div className="absolute right-1 top-0.5 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
-				{menu && (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon-xs"
-								aria-label={`セクション「${name}」のメニュー`}
-								className="text-muted-foreground"
-							>
-								<MoreHorizontalIcon />
-							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="start" className="w-44">
-							<DropdownMenuItem onSelect={menu.onRename}>
-								<PencilIcon />
-								名前を変更
-							</DropdownMenuItem>
-							<DropdownMenuItem disabled={!menu.onMoveUp} onSelect={menu.onMoveUp}>
-								<ArrowUpIcon />
-								上へ
-							</DropdownMenuItem>
-							<DropdownMenuItem disabled={!menu.onMoveDown} onSelect={menu.onMoveDown}>
-								<ArrowDownIcon />
-								下へ
-							</DropdownMenuItem>
-							<DropdownMenuSeparator />
-							<DropdownMenuItem variant="destructive" onSelect={menu.onDelete}>
-								<Trash2Icon />
-								削除
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				)}
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							aria-label={`セクション「${name}」のメニュー`}
+							className="text-muted-foreground"
+						>
+							<MoreHorizontalIcon />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent
+						align="start"
+						className="w-52"
+						onCloseAutoFocus={(event) => {
+							if (!searchRequested.current) return;
+							// 閉じたあとに「…」のボタンへフォーカスが戻ると、検索の欄から外れてしまうので、戻さずに検索の欄へ移す
+							searchRequested.current = false;
+							event.preventDefault();
+							onSearch();
+						}}
+					>
+						<DropdownMenuItem onSelect={() => (searchRequested.current = true)}>
+							<SearchIcon />
+							このセクション内を検索
+						</DropdownMenuItem>
+						{menu && (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem onSelect={menu.onRename}>
+									<PencilIcon />
+									名前を変更
+								</DropdownMenuItem>
+								<DropdownMenuItem disabled={!menu.onMoveUp} onSelect={menu.onMoveUp}>
+									<ArrowUpIcon />
+									上へ
+								</DropdownMenuItem>
+								<DropdownMenuItem disabled={!menu.onMoveDown} onSelect={menu.onMoveDown}>
+									<ArrowDownIcon />
+									下へ
+								</DropdownMenuItem>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem variant="destructive" onSelect={menu.onDelete}>
+									<Trash2Icon />
+									削除
+								</DropdownMenuItem>
+							</>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
 				<Button
 					variant="ghost"
 					size="icon-xs"
