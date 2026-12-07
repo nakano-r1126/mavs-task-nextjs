@@ -42,6 +42,8 @@ model Section {
 
   // 「自分のセクションを並び順に」取る一覧用
   @@index([authorId, position])
+  // メモがセクションを (id, author_id) の組で指すための一意の制約（メモの持ち主と同じ人のセクションにしか入れられないようにする）
+  @@unique([id, authorId])
   @@map("sections")
 }
 
@@ -63,10 +65,13 @@ model Article {
   // ユーザーを消すと、そのユーザーのメモも消える
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   // 親のメモを消すと、その中のメモ（子・孫…）も消える
-  parent    Article?  @relation("ArticleTree", fields: [parentId], references: [id], onDelete: Cascade)
+  // 親は (parent_id, author_id) の組で指す。持ち主が同じメモの中にしか入れられない（他人のメモの中に入れると DB が拒否する）
+  parent    Article?  @relation("ArticleTree", fields: [parentId, authorId], references: [id, authorId], onDelete: Cascade)
   children  Article[] @relation("ArticleTree")
   // セクションを消すと、その中のメモも消える（中のメモの子・孫は、上の親の CASCADE で消える）
-  section   Section?  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  // セクションも (section_id, author_id) の組で指す。持ち主が同じセクションにしか入れられない
+  // （サービスでも確かめているが、確かめ忘れたコードがあっても、他人のセクション・メモを指すデータを DB が作らせない）
+  section   Section?  @relation(fields: [sectionId, authorId], references: [id, authorId], onDelete: Cascade)
 
   // 「自分のメモを並び順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
   // 並び順が同じとき（並べ替える前からあるメモはどれも 0）は、作成日の新しい順にする
@@ -75,5 +80,7 @@ model Article {
   @@index([parentId])
   // セクションを消したときにメモを探す（CASCADE）
   @@index([sectionId])
+  // 中のメモが親を (id, author_id) の組で指すための一意の制約
+  @@unique([id, authorId])
   @@map("articles")
 }
