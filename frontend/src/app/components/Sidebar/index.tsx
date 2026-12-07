@@ -1,7 +1,7 @@
 "use client";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronsUpDownIcon, LogOutIcon, PlusIcon } from "lucide-react";
+import { ChevronsUpDownIcon, LogOutIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import BrandLogo from "@/app/components/BrandLogo";
@@ -35,7 +35,7 @@ type Naming = { mode: "create" } | { mode: "rename"; section: Section };
 /**
  * 左のサイドバー：ロゴと新しいメモ、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
  * 一覧は、決まった置き場所の「メモ」と、ユーザーが作ったセクション（名前の変更・並べ替え・削除ができる）の見出しで分ける
- * 一番下に、ユーザーのメニュー（ログアウト）
+ * 一番下に、ユーザーのメニュー（設定・ログアウト）
  */
 export default function Sidebar() {
 	const router = useRouter();
@@ -285,6 +285,10 @@ export default function Sidebar() {
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent side="top" align="start" className="w-60">
+						<DropdownMenuItem onSelect={() => router.push("/settings")}>
+							<SettingsIcon />
+							設定
+						</DropdownMenuItem>
 						<DropdownMenuItem onSelect={logout}>
 							<LogOutIcon />
 							ログアウト
