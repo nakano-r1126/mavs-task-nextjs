@@ -1,91 +1,155 @@
-# Next.js + Express.js のベースプロジェクトです。
+# メモアプリ（ログイン機能付き）
 
-## 環境構築方法
+Next.js と Express.js で作った、ログイン機能付きのメモ帳アプリです。Notion のように、左のサイドバーでメモを選び、右でそのまま書けます。保存ボタンはなく、入力が止まると自動で保存します。
 
-Node のバージョンは 24.2.0 です。  
-mise をインストールしている場合は、ルートディレクトリで `mise install` を実行するとバージョンが切り替わります。
+- フロントエンド：Next.js 15・React 19（TypeScript）、Tailwind CSS v4・shadcn/ui、BlockNote（本文のエディター）、dnd-kit（並べ替え）
+- バックエンド：Express 4・Prisma 7（TypeScript）、zod（入出力の検証と API のドキュメント）、JWT（httpOnly の Cookie）
+- DB：PostgreSQL 12
+- 実行環境：Docker Compose、GitHub Actions（CI）
 
-### リポジトリのフォーク
+## 機能
 
-リポジトリの右上にあるフォークボタンをクリック
+### 課題の必須の機能
 
-https://github.com/user-attachments/assets/c27496ba-cb8d-4cf4-9593-6fb84018120f
+| 機能 | 内容 |
+|---|---|
+| ログイン | メールアドレスとパスワードでログインする。トークンは httpOnly の Cookie で持つ（画面の JavaScript からは読めない）。操作している間はログインが続く |
+| メモの一覧 | ログイン中のユーザーのメモだけを、サイドバーに表示する。「…」→「削除」で、確認のあと削除する |
+| メモの追加・編集 | タイトルと本文。「新しいメモ」を押すとすぐに作って開き、入力が 0.8 秒止まると自動で保存する |
 
-```
-git clone git@github.com:ユーザー名/mavs-task-nextjs.git
+### 課題の任意の機能
+
+| 機能 | 内容 |
+|---|---|
+| ユーザー登録 | ユーザー名・メールアドレス・パスワードで登録し、そのままログインした状態になる。パスワードは bcrypt のハッシュで保存する |
+
+### 追加した機能
+
+| 機能 | 内容 |
+|---|---|
+| ブロックのエディター | 本文を見出し・箇条書き・チェックリスト・折りたたみ・表・コードなどのブロックで書ける。`/` でブロックを選び、`# ` などのマークダウンの書き方でも変わる。色や字下げ（入れ子）も保存する |
+| ページへのリンク | 本文の中で `@` を打つと、ほかのメモへのリンクを入れられる。リンク先の名前を変えると、リンクの表示も変わる |
+| メモの中のメモ | メモの中にメモを作れる（何段でも）。サイドバーは木の形で開閉でき、エディターの上にパンくずを出す。「移動」で別の場所へ動かせる |
+| 並べ替え | サイドバーのメモを、ドラッグ（キーボードでも）で好きな順に並べ替えられる。並び順は保存される |
+| セクション | サイドバーに「メモ」以外の見出しを作り、メモを分けられる（名前の変更・並べ替え・削除） |
+| API のドキュメント | zod のスキーマから OpenAPI を作り、Swagger UI で見て試せる |
+
+各画面の細かい仕様は [docs/screens/](docs/screens/README.md) にあります。
+
+## 動かし方
+
+Docker Desktop と mise（Node のバージョンをそろえる道具）を入れておきます。Node のバージョンは 24.2.0 です（`mise.toml`）。
+
+```bash
+git clone git@github.com:nakano-r1126/mavs-task-nextjs.git
 cd mavs-task-nextjs
+mise install
 ```
 
-### パッケージインストール
-
-フロントエンドのパッケージインストール&環境変数追加
-
-```
-cd frontend
-npm install
-cp .env.example .env
+```bash
+cd frontend && npm install && cp .env.example .env
 ```
 
-バックエンドのパッケージインストール
-
-```
-cd ../
-cd backend
-npm install
+```bash
+cd ../backend && npm install && npm run env:setup
 ```
 
-### Docker を起動（ルートディレクトリで実行）
+`npm run env:setup` は `backend/.env` を作り、JWT の署名の鍵（`JWT_SECRET`）をランダムに入れます（Docker の起動時にも自動で実行されます）。
 
-Docker Desktop を起動しておきます。
-
-```
-cd ../
-docker compose up --build
+```bash
+cd .. && docker compose up --build
 ```
 
-ターミナルにこのように表示されていれば問題なく動作しています。
-<img width="1231" alt="スクリーンショット 2024-11-22 9 02 44" src="https://github.com/user-attachments/assets/951a337c-1cb7-4337-ab4f-856c43898f57">
+起動すると、DB のテーブルの作成（マイグレーション）とテストユーザーの投入も自動で行います。
 
-※postgresql には初期構築時にテストデータが投入されます。
+| URL | 内容 |
+|---|---|
+| http://localhost:3000 | アプリ |
+| http://localhost:3001/api-docs | API のドキュメント（Swagger UI。ログインした状態なら、その場で試せる） |
+| http://localhost | pgAdmin（DB のテーブルを見る。下の「DB を見る」） |
 
-### 動作確認
+### テストユーザー
 
-http://localhost:3000
+| メールアドレス | パスワード | 用途 |
+|---|---|---|
+| sample@test.com | password | 普段の確認用 |
+| other@test.com | password | 他人のメモが見えないことの確認用（メモが 1 件ある） |
 
-このように表示できていれば ok です！
+`/signup` から新しく登録することもできます。
 
-<img width="721" alt="スクリーンショット 2024-11-22 9 08 34" src="https://github.com/user-attachments/assets/f3c8b95d-3b82-43c2-b74c-888c7a8d16ce">
+### チェック・テスト
 
-## ログイン機能について
+```bash
+cd backend && npm run lint && npm run typecheck && npm test
+```
 
-| メールアドレス  | パスワード |
-| --------------- | ---------- |
-| sample@test.com | password   |
+```bash
+cd frontend && npm run lint && npm run typecheck
+```
 
-http://localhost:3000/signin にアクセスし、  
-上記のメールアドレス、パスワードを入力しログインボタンクリック  
-右上にメールアドレスが表示されていればログイン処理が正常に動作しています！
+同じチェック（とビルド）を、PR と main への push のたびに GitHub Actions が実行します。
 
-https://github.com/user-attachments/assets/6abafe98-e804-42a7-a56e-20314db0a519
+### DB を初期化し直す
 
-## データベースクライアントツール
+```bash
+docker compose down -v && docker compose up --build
+```
 
-pgAdmin を使用してテーブルを見ることができます。
+## 課題の構成と、このリポジトリの場所
 
-### アクセス方法
+課題のベースの構成（ルーター・サービス・モデル）に、API の入出力の定義（スキーマ）を足しています。
 
-http://localhost
+| 課題の構成 | このリポジトリの場所 | 役割 |
+|---|---|---|
+| ルーター | `backend/src/routes/<機能>/<機能>.router.ts` | URL・入出力のスキーマ・処理を `route()` で書く。1 つの定義から、Express のルートと API のドキュメントの両方が作られる |
+| サービス | `backend/src/services/<機能>/<機能>Service.ts` | 処理の中身と DB の読み書き。必ずログイン中のユーザーで絞り込む |
+| モデル | `backend/prisma/schema.prisma` | テーブルの定義。Sequelize のモデルから Prisma に移した。マイグレーションと型はここから作る |
+| （追加）スキーマ | `backend/src/schemas/<機能>.schema.ts` | 入出力の形を zod で書く。入力チェック・型・API のドキュメントのもと |
+| 画面 | `frontend/src/app/` | ページは `(default)/`、部品は `components/`、共有する状態は `contexts/` |
+
+```
+frontend/        Next.js（画面）                     → http://localhost:3000
+backend/         Express + Prisma（API）              → http://localhost:3001
+  prisma/          テーブルの定義・マイグレーション・テストユーザー
+  src/routes/      ルーター
+  src/services/    サービス
+  src/schemas/     入出力のスキーマ（zod）
+  src/middleware/  認証・エラー処理
+docs/            ドキュメント
+.github/         CI（GitHub Actions）と PR のテンプレート
+.claude/skills/  AI（Claude Code）に作業の手順を教えるファイル
+CLAUDE.md        AI に渡すプロジェクトの説明と決まりごと・作業の進捗
+```
+
+## ドキュメント
+
+| ドキュメント | 内容 |
+|---|---|
+| [画面仕様書](docs/screens/README.md) | 画面の一覧と流れ、各画面の項目・動き・エラー |
+| [構成図](docs/architecture.md) | 全体の構成、ログインの流れ、バックエンドの層、フロントの構成 |
+| [ER 図](docs/er.md) | テーブルと列、外部キー、消したときの動き |
+| [API 仕様](docs/api/openapi.json) | OpenAPI（JSON）。起動中なら http://localhost:3001/api-docs で見られる。`cd backend && npm run docs:api` で HTML（`docs/api/index.html`）も作れる |
+| [テスト方針](docs/testing.md) | テストの種類ごとの役割、例外にしたテスト、一覧 |
+| [技術選定の理由](docs/decisions.md) | なぜこの技術・作りにしたか、比べた案 |
+| [改善点](docs/improvements.md) | 続けるなら手を入れたいところ（優先度付き） |
+
+## 開発の進め方
+
+- 機能ごとにブランチを切り、PR を出して main にマージする（GitHub の PR で、何をなぜ変えたかが追える）
+- PR では、CI（Lint・型チェック・テスト・ビルド・API のドキュメントと型がコードと合っているか）が通ることを確かめる
+- AI（Claude Code）を使って開発した。`CLAUDE.md` にプロジェクトの決まりごとと進捗を、`.claude/skills/` に「API を足す手順」「別の PC で環境を作る手順」「作業の引き継ぎ」を書き、どの PC からでも同じやり方で続きから作業できるようにした。AI が書いたコードも、変更の内容と設計の意図を確かめてから取り込んでいる
+
+## DB を見る（pgAdmin）
+
+http://localhost を開き、次のアカウントでログインします。
 
 | メールアドレス | パスワード |
 | -------------- | ---------- |
 | root@test.com  | root       |
 
-### データベース登録
+接続先の DB（`postgres`）は、起動したときに自動で登録されます（設定は `pgadmin/servers.json`）。左の一覧の `Servers → postgres` を開くとパスワードを聞かれるので、`root` を入力します（「Save Password」に入れておくと次から聞かれません）。
 
-接続先の DB（`postgres`）は、起動したときに自動で登録されます（設定は `pgadmin/servers.json`）。
-左の一覧の `Servers → postgres` を開くとパスワードを聞かれるので、`root` を入力します（「Save Password」に入れておくと次から聞かれません）。
-
-登録される内容は次のとおりです。手で登録し直すときも、この値を使います。
+手で登録し直すときは、次の値を使います。
 
 | タブ | 設定項目 | 設定値 |
 | ---------- | -------------------- | -------- |
