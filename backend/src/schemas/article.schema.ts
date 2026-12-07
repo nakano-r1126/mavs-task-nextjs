@@ -1,4 +1,5 @@
 import { z } from '../openapi/zod.js';
+import { SectionId } from './section.schema.js';
 
 // メモの ID（URL 以外で受け取るとき）
 const ArticleId = z
@@ -33,6 +34,7 @@ export const Article = z
         example: '[{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]',
       }),
     parentId: ParentId,
+    sectionId: SectionId,
     createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
     updatedAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),
   })
@@ -50,19 +52,20 @@ export const ArticleParams = z
   .openapi('ArticleParams');
 
 // POST /articles の入力。id や作成日時はクライアントに決めさせない
-// 親のメモを渡すと、その中に作る（渡さなければ一番上の階層）
+// 親のメモを渡すと、その中に作る（渡さなければ一番上の階層）。一番上の階層に作るときは、セクションも選べる（渡さなければ「メモ」）
 export const CreateArticleBody = Article.pick({ title: true, content: true })
-  .extend({ parentId: ParentId.default(null) })
+  .extend({ parentId: ParentId.default(null), sectionId: SectionId.default(null) })
   .openapi('CreateArticleBody');
 
 // PUT /articles/:id の入力（タイトルと本文をまるごと置き換える）
 export const UpdateArticleBody = Article.pick({ title: true, content: true }).openapi('UpdateArticleBody');
 
 // PUT /articles/order の入力（サイドバーでドラッグしたあとの並び順）
-// ある親の中のメモ（一番上の階層なら parentId は null）の ID を、上から順にすべて送る。一部だけ・他人のメモ・古い一覧のときは 409（サービスで確かめる）
+// ある親の中のメモ（一番上の階層なら parentId は null で、sectionId でセクションを選ぶ）の ID を、上から順にすべて送る。一部だけ・他人のメモ・古い一覧のときは 409（サービスで確かめる）
 export const ReorderArticlesBody = z
   .object({
     parentId: ParentId.default(null),
+    sectionId: SectionId.default(null),
     ids: z
       .array(ArticleId, '並び順はメモの ID の配列で指定してください')
       .max(1000, 'メモは 1000 件までしか並べ替えられません')
@@ -71,10 +74,12 @@ export const ReorderArticlesBody = z
   })
   .openapi('ReorderArticlesBody');
 
-// PUT /articles/:id/move の入力（別の親の下へ動かす。「移動」のメニューや、別の階層へのドラッグで使う）
+// PUT /articles/:id/move の入力（別の親の下・別のセクションへ動かす。「移動」のメニューや、別の階層へのドラッグで使う）
+// 一番上の階層へ動かすとき（parentId が null）は、sectionId でセクションを選ぶ（渡さなければ「メモ」）
 export const MoveArticleBody = z
   .object({
     parentId: ParentId,
+    sectionId: SectionId.default(null),
     index: z
       .number('位置は数値で指定してください')
       .int('位置は整数で指定してください')
