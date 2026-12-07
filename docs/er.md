@@ -32,8 +32,8 @@ erDiagram
     varchar title "タイトル（空でもよい）"
     text content "本文（BlockNote のブロックの JSON）"
     int position "同じ親の中での並び順（小さいほど上）"
-    int parent_id FK "親のメモ → articles.id（空なら一番上の階層）"
-    int section_id FK "セクション → sections.id（空なら「メモ」）"
+    int parent_id FK "親のメモ (parent_id, author_id) → articles(id, author_id)（空なら一番上の階層）"
+    int section_id FK "セクション (section_id, author_id) → sections(id, author_id)（空なら「メモ」）"
     int author_id FK "→ users.id"
     timestamp created_at
     timestamp updated_at
@@ -62,12 +62,12 @@ erDiagram
 | title | varchar(255) | タイトル。空でもよい（「新しいメモ」を押した瞬間に作るため。画面では「無題」と出す） |
 | content | text | 本文。BlockNote のブロックの JSON の文字列（前に保存したメモはマークダウンのことがあり、画面はどちらも読める） |
 | position | int | サイドバーの並び順。**同じ親（一番上の階層なら、同じセクション）の中での順番**。新しいメモは一番上（最小値 − 1） |
-| parent_id | int（空でもよい） | 親のメモ。空なら一番上の階層。→ `articles.id`、**ON DELETE CASCADE**（親を消すと中のメモも消える） |
-| section_id | int（空でもよい） | サイドバーのセクション。**一番上の階層のメモにだけ入れ**、中のメモはいつも空（親についていく）。空なら「メモ」。→ `sections.id`、**ON DELETE CASCADE** |
+| parent_id | int（空でもよい） | 親のメモ。空なら一番上の階層。**`(parent_id, author_id)` の組で → `articles(id, author_id)`**（持ち主が同じメモの中にしか入れられない）、**ON DELETE CASCADE**（親を消すと中のメモも消える） |
+| section_id | int（空でもよい） | サイドバーのセクション。**一番上の階層のメモにだけ入れ**、中のメモはいつも空（親についていく）。空なら「メモ」。**`(section_id, author_id)` の組で → `sections(id, author_id)`**（持ち主が同じセクションにしか入れられない）、**ON DELETE CASCADE** |
 | author_id | int | 書いたユーザー。→ `users.id`、ON DELETE CASCADE |
 | created_at・updated_at | timestamp | 作成日時・更新日時（並べ替え・移動では更新日時を変えない） |
 
-インデックス：`(author_id, position, created_at DESC)`（サイドバーの一覧の順）、`(parent_id)`、`(section_id)`。PostgreSQL は外部キーにインデックスを自動で作らないので、絞り込みや CASCADE で使う列に付けている。
+インデックス：`(author_id, position, created_at DESC)`（サイドバーの一覧の順）、`(parent_id)`、`(section_id)`。PostgreSQL は外部キーにインデックスを自動で作らないので、絞り込みや CASCADE で使う列に付けている。一意の制約 `(id, author_id)`（中のメモが親を、組で指すため）。
 
 ### sections（サイドバーのセクション）
 
@@ -79,13 +79,14 @@ erDiagram
 | author_id | int | 作ったユーザー。→ `users.id`、ON DELETE CASCADE |
 | created_at・updated_at | timestamp | 作成日時・更新日時 |
 
-インデックス：`(author_id, position)`。
+インデックス：`(author_id, position)`。一意の制約 `(id, author_id)`（メモがセクションを、組で指すため）。
 
 サイドバーの一番上の「メモ」は、`sections` に行を持たない決まった置き場所（`section_id` が空のメモ）。名前の変更や削除はできない。
 
 ## 決まりごと
 
-- **他人のデータに触らない**：サービスは、どのテーブルでも必ず `author_id`（トークンのユーザー）で絞り込む。外部キーは「どのユーザーのものか」までは見ないので、親のメモ・移動先・セクションも、サービスで自分のものかを確かめる（他人のもの・ないものは、どちらも 404）
+- **他人のデータに触らない**：サービスは、どのテーブルでも必ず `author_id`（トークンのユーザー）で絞り込む。親のメモ・移動先・セクションも、サービスで自分のものかを確かめる（他人のもの・ないものは、どちらも 404）
+- **他人のセクション・メモを指すデータは、DB も作らせない**：`parent_id`・`section_id` の外部キーは、`author_id` との組（複合の外部キー）にしている。外部キーが `section_id` だけだと、DB は「そのセクションがあるか」しか見ず、A さんのメモが B さんのセクションに入る状態も受け入れてしまう。そうなると A さんの画面からメモが消え、B さんがセクションを消すと CASCADE で A さんのメモまで消える。サービスで確かめ忘れたコードがあっても、こうしたデータを DB が拒否する（守りを 2 段にする。そのときは 500 になる）
 - **消すと中身も消える**：ユーザー → そのユーザーのメモ・セクション、セクション → 中の一番上の階層のメモ、メモ → 中のメモ（子・孫…）。どれも DB の ON DELETE CASCADE に任せている
 - **親子が輪にならない**：メモを自分自身や自分の中のメモへは動かせない（サービスで、移動先から親をたどって確かめる。400）
 
