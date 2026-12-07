@@ -52,3 +52,10 @@ export class ConflictException extends HttpException {
     super(409, message);
   }
 }
+
+// 502 Bad Gateway（外部のサービス（YouTube）から、正しい返事を受け取れなかった）
+export class BadGatewayException extends HttpException {
+  constructor(message = '外部のサービスから情報を取れませんでした') {
+    super(502, message);
+  }
+}
