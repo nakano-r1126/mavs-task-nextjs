@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NotebookPenIcon } from "lucide-react";
+import BrandLogo from "@/app/components/BrandLogo";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
 /**
@@ -17,12 +17,9 @@ export default function AuthCard({
 	footer: ReactNode;
 }) {
 	return (
-		<div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-muted/40 p-4">
-			<p className="flex items-center gap-2 text-lg font-semibold">
-				<NotebookPenIcon className="size-5" />
-				メモアプリ
-			</p>
-			<Card className="w-full max-w-sm">
+		<div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-sidebar p-4">
+			<BrandLogo className="text-lg" />
+			<Card className="w-full max-w-sm shadow-md">
 				<CardHeader>
 					<CardTitle className="text-xl">{title}</CardTitle>
 					<CardDescription>{description}</CardDescription>

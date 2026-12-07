@@ -52,38 +52,43 @@
 }
 
 :root {
+    /*
+     * アプリの色。shadcn/ui の初めの色（白黒だけ）は Notion に似て見えるので、
+     * 少し青みのある緑（ティール）をアプリの色にし、灰色にも同じ色味を少し混ぜて、全体をそろえる
+     * 左のサイドバーは色の付いた地にし、右のエディターは白い「紙」として浮かせる
+     */
     --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
+    --foreground: oklch(0.2 0.02 200);
     --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
+    --card-foreground: oklch(0.2 0.02 200);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.2 0.02 200);
+    --primary: oklch(0.52 0.1 185);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.96 0.012 185);
+    --secondary-foreground: oklch(0.3 0.04 190);
+    --muted: oklch(0.965 0.008 185);
+    --muted-foreground: oklch(0.52 0.02 200);
+    --accent: oklch(0.95 0.025 185);
+    --accent-foreground: oklch(0.32 0.06 190);
     --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --border: oklch(0.91 0.012 190);
+    --input: oklch(0.89 0.014 190);
+    --ring: oklch(0.6 0.1 185);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --radius: 0.75rem;
+    --sidebar: oklch(0.955 0.014 190);
+    --sidebar-foreground: oklch(0.28 0.03 200);
+    --sidebar-primary: oklch(0.52 0.1 185);
+    --sidebar-primary-foreground: oklch(0.99 0 0);
+    --sidebar-accent: oklch(0.915 0.025 188);
+    --sidebar-accent-foreground: oklch(0.25 0.04 195);
+    --sidebar-border: oklch(0.89 0.016 190);
+    --sidebar-ring: oklch(0.6 0.1 185);
 }
 
 .dark {

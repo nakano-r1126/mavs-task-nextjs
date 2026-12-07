@@ -90,11 +90,12 @@ export default function MemoListItem({
 					style={{ paddingLeft: indent + 28 }}
 					className={cn(
 						"flex h-8 items-center gap-2 rounded-md pr-14 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring",
-						active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+						// 開いているメモは、白い札に色の付いた文字（サイドバーの色の地から浮かせる）
+						active && "bg-background font-medium text-primary shadow-sm hover:bg-background",
 						isDragging && "cursor-grabbing",
 					)}
 				>
-					<FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
+					<FileTextIcon className={cn("size-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
 					<span className={cn("truncate", !memo.title && "text-muted-foreground")}>{title}</span>
 				</Link>
 

@@ -79,7 +79,7 @@ docker compose up --build
 長く動き続けるので、バックグラウンドかユーザーのターミナルで動かす。
 起動したら次を確認する。
 - http://localhost:3000 にトップページ（TOP）が出る
-- http://localhost:3000/signin で `sample@test.com` / `password` でログインでき、右上にメールアドレスが出る
+- http://localhost:3000/signin で `sample@test.com` / `password` でログインでき、サイドバーの左下に名前とメールアドレスが出る
 - http://localhost:3001 で API が応答する（ログに `API Server Start`。`/` にはルートがないので `Cannot GET /`（404）が返るのが正常）
 
 ## よくあるトラブル

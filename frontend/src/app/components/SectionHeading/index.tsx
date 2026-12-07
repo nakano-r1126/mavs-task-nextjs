@@ -24,13 +24,17 @@ type Props = {
 };
 
 /**
- * サイドバーのセクションの見出し。マウスを乗せる（キーボードでフォーカスする）と、「…」のメニューと「＋」が出る
+ * サイドバーのセクションの見出し（色の点＋名前）。マウスを乗せる（キーボードでフォーカスする）と、「…」のメニューと「＋」が出る
  */
 export default function SectionHeading({ name, onCreateMemo, menu }: Props) {
 	return (
-		<div className="group relative flex h-7 items-center px-2 pt-2">
-			<h2 className="truncate pr-14 text-xs font-medium text-muted-foreground">{name}</h2>
-			<div className="absolute right-1 top-1.5 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
+		<div className="group relative mt-2 flex h-7 items-center px-2">
+			{/* 見出しの前に小さな色の点を付け、メモの行と見分けやすくする */}
+			<h2 className="flex min-w-0 items-center gap-2 pr-14 text-xs font-semibold tracking-wide text-muted-foreground">
+				<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-primary/60" />
+				<span className="truncate">{name}</span>
+			</h2>
+			<div className="absolute right-1 top-0.5 flex opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100">
 				{menu && (
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>

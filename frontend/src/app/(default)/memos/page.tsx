@@ -8,9 +8,14 @@ export default function Memos() {
 	const { create, creating } = useCreateMemo();
 
 	return (
-		<div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-			<NotebookPenIcon className="size-10 text-muted-foreground/60" />
-			<p className="text-sm text-muted-foreground">メモを選ぶか、新しいメモを作りましょう</p>
+		<div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+			<span className="flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+				<NotebookPenIcon className="size-8" />
+			</span>
+			<div className="grid gap-1">
+				<p className="font-semibold">メモを開いていません</p>
+				<p className="text-sm text-muted-foreground">左の一覧から選ぶか、新しいメモを作りましょう</p>
+			</div>
 			<Button onClick={() => create()} disabled={creating}>
 				<PlusIcon />
 				新しいメモ
