@@ -66,6 +66,9 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 		if (!response.ok) return false;
 		const saved: Article = await response.json();
 		setUpdatedAt(saved.updatedAt);
+		// 一覧の更新日時も変える（変えないと、別のメモへ移って戻ったときに、保存する前の日時（作ったばかりなら作成日時）が出る）
+		// タイトル・本文は渡さない（保存している間に続けて打った文字を、保存した古い値で戻さないため）
+		updateMemo(memo.id, { updatedAt: saved.updatedAt });
 		return true;
 	});
 
@@ -73,7 +76,7 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 	const change = (next: ArticleInput) => {
 		setTitle(next.title);
 		setContent(next.content);
-		updateMemo({ ...memo, ...next, updatedAt });
+		updateMemo(memo.id, next);
 		schedule(next);
 	};
 
