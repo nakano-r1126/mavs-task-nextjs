@@ -100,7 +100,7 @@ export default function LoginForm({ expired }: { expired: boolean }) {
 						placeholder="sample@test.com"
 						aria-invalid={errors.email ? true : undefined}
 						{...register("email", {
-							required: "メールアドレスの形式が正しくありません",
+							required: "メールアドレスを入力してください",
 							pattern: {
 								value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
 								message: "メールアドレスの形式が正しくありません",

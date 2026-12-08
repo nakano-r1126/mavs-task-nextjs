@@ -22,10 +22,15 @@ const nameField = z
   .min(1, 'ユーザー名を入力してください')
   .max(50, 'ユーザー名は 50 文字以内で入力してください');
 
+// メールアドレスのエラーの文言。空（と、送られていない）ときは「入力してください」、それ以外は「形式が正しくありません」
+// （登録とサインインで同じにする。画面の文言も同じ：frontend の lib/userRules.ts・LoginForm）
+export const emailError = (issue: { input?: unknown }) =>
+  issue.input === undefined || issue.input === ''
+    ? 'メールアドレスを入力してください'
+    : 'メールアドレスの形式が正しくありません';
+
 // DB の列が VARCHAR(255) なので、255 文字まで
-const emailField = z
-  .email('メールアドレスの形式が正しくありません')
-  .max(255, 'メールアドレスは 255 文字以内で入力してください');
+const emailField = z.email({ error: emailError }).max(255, 'メールアドレスは 255 文字以内で入力してください');
 
 const passwordField = z
   .string('パスワードを入力してください')
