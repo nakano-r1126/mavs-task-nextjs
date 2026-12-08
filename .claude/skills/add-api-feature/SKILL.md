@@ -80,7 +80,7 @@ export default router;
 ## 5. OpenAPI とフロントの型を更新する
 
 ```bash
-cd backend && npm run openapi        # docs/api/openapi.json を更新
+cd backend && npm run docs:api       # docs/api/openapi.json と HTML（docs/api/index.html）を更新
 cd ../frontend && npm run api:types  # src/app/types/api.d.ts を更新
 ```
 
@@ -113,7 +113,7 @@ cd ../frontend && npm run api:types  # src/app/types/api.d.ts を更新
 ## 8. 仕上げ
 
 - 画面を足したら `docs/screens/` の画面仕様書も更新する
-- README の機能の表、テーブルを変えたら `docs/er.md`、技術を選んだら `docs/decisions.md`、残した課題は `docs/improvements.md`、テストを足したら `docs/testing.md` の一覧と件数も直す
+- README の機能の表、`docs/basic-design.md`（機能・API の一覧）、テーブルを変えたら `schema.prisma` の `///` コメントを書いて `npm run docs:er`（`docs/er.md` を作り直す）、技術を選んだら `docs/decisions.md`、残した課題は `docs/improvements.md`、テストを足したら `docs/testing.md` の一覧と件数も直す
 - E2E が要るなら `e2e/tests/` に足す（テストのたびに新しいユーザーを API で登録して使う）
 - CLAUDE.md の要件チェックボックス・API の一覧・既知の問題・進捗を更新する
 - コミットは機能単位で分ける

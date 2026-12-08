@@ -12,7 +12,7 @@ describe.each([
   it.each([
     { label: '空', name: '' },
     { label: '空白だけ', name: '   ' },
-  ])('名前が$labelならエラー（見出しが見分けられないため）', ({ name }) => {
+  ])('名前が「$label」ならエラー（見出しが見分けられないため）', ({ name }) => {
     const result = schema.safeParse({ name });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].message).toBe('セクションの名前を入力してください');
@@ -45,7 +45,7 @@ describe('並べ替えの入力のバリデーション（ReorderSectionsBody）
     { label: '同じ ID が 2 回', ids: [1, 1] },
     { label: 'ID が 0', ids: [0] },
     { label: 'ID が文字列', ids: ['1'] },
-  ])('$labelならエラー', ({ ids }) => {
+  ])('「$label」ならエラー', ({ ids }) => {
     expect(ReorderSectionsBody.safeParse({ ids }).success).toBe(false);
   });
 });

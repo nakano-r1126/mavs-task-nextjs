@@ -147,19 +147,31 @@ CLAUDE.md        AI に渡すプロジェクトの説明と決まりごと・作
 
 | ドキュメント | 内容 |
 |---|---|
-| [画面仕様書](docs/screens/README.md) | 画面の一覧と流れ、各画面の項目・動き・エラー |
+| [基本設計書](docs/basic-design.md) | 全体を 1 本で見渡す設計書（概要・構成・機能一覧・画面・API・データ・非機能）。細かいところは下の各ドキュメントへ |
+| [画面仕様書](docs/screens/README.md) | 画面の一覧と画面遷移図。各画面は、番号付きの画面イメージ・画面項目・イベント（処理とメッセージ）の順 |
 | [構成図](docs/architecture.md) | 全体の構成、ログインの流れ、バックエンドの層、フロントの構成 |
-| [ER 図](docs/er.md) | テーブルと列、外部キー、消したときの動き |
-| [API 仕様](docs/api/openapi.json) | OpenAPI（JSON）。起動中なら http://localhost:3001/api-docs で見られる。`cd backend && npm run docs:api` で HTML（`docs/api/index.html`）も作れる |
+| [ER 図・テーブル定義](docs/er.md) | ER 図と、テーブル・列の説明。`schema.prisma` から作る（`npm run docs:er`） |
+| [API 仕様](docs/api/openapi.json) | OpenAPI（JSON）。起動中なら http://localhost:3001/api-docs で見られる。HTML 版は [docs/api/index.html](docs/api/index.html)（ブラウザで開くだけで読める。`cd backend && npm run docs:api` で作り直す） |
+| [テスト設計書](docs/test-design.md) | 機能ごとのテストの観点と、どのテストで確かめるか。テストケースの一覧は [test-cases.md](docs/test-cases.md)（テストのコードから作る） |
 | [テスト方針](docs/testing.md) | テストの種類ごとの役割、例外にしたテスト、一覧 |
 | [技術選定の理由](docs/decisions.md) | なぜこの技術・作りにしたか、比べた案 |
-| [改善点](docs/improvements.md) | 続けるなら手を入れたいところ（優先度付き） |
+| [現行からのブラッシュアップ案](docs/improvements.md) | 今の作りから、続けるなら手を入れたいところ（優先度付き） |
 | [発表の準備](docs/presentation.md) | デモの順番・話すこと・聞かれそうなこと |
+
+### 納品物（PDF）
+
+上のドキュメントのうち、次の 9 本を PDF にしたものを [deliverables/](deliverables/) に置いている（元の Markdown はそのまま。テスト方針と発表の準備は除く）。README・基本設計書・画面仕様書・構成図・ER 図とテーブル定義・API 仕様・テスト設計書・技術選定の理由・現行からのブラッシュアップ案の 9 本。テスト設計書には、テストのコードから作ったテストケースの一覧（`docs/test-cases.md`。PDF を作るときに作り直す）も付ける。ドキュメントを直したら作り直す。
+
+```bash
+cd e2e && npm run pdf
+```
+
+Markdown を HTML にして（marked・github-markdown-css。図は mermaid が描く）、Playwright のブラウザで PDF に印刷する（`e2e/pdf/build.mjs`）。API 仕様は `docs/api/openapi.json` から表を作り、HTML 版（`docs/api/index.html`）は `deliverables/html/API仕様.html` に置く（backend の `npm run docs:api` でも、作るたびにここへコピーする）。
 
 ## 開発の進め方
 
 - 機能ごとにブランチを切り、PR を出して main にマージする（GitHub の PR で、何をなぜ変えたかが追える）
-- PR では、CI（Lint・型チェック・テスト・ビルド・API のドキュメントと型がコードと合っているか）が通ることを確かめる
+- PR では、CI（Lint・型チェック・テスト・ビルド・API のドキュメントと型、ER 図がコードと合っているか）が通ることを確かめる
 - AI（Claude Code）を使って開発した。`CLAUDE.md` にプロジェクトの決まりごとと進捗を、`.claude/skills/` に「API を足す手順」「別の PC で環境を作る手順」「作業の引き継ぎ」を書き、どの PC からでも同じやり方で続きから作業できるようにした。AI が書いたコードも、変更の内容と設計の意図を確かめてから取り込んでいる
 
 ## DB を見る（pgAdmin）

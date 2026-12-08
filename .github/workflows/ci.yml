@@ -42,6 +42,11 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           JWT_SECRET: ci-dummy-secret-not-used-for-anything-real
       - run: git diff --exit-code -- ../docs/api/openapi.json
+      # ER 図・テーブル定義（docs/er.md）が schema.prisma と一致しているか確認する（ずれていたら npm run docs:er し忘れ）
+      - run: npm run docs:er
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      - run: git diff --exit-code -- ../docs/er.md
 
   frontend:
     name: frontend（Lint・ビルド）
