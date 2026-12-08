@@ -78,7 +78,7 @@ cd .. && docker compose up --build
 
 | メールアドレス | パスワード | 用途 |
 |---|---|---|
-| sample@test.com | password | 普段の確認用 |
+| sample@test.com | password | 普段の確認用。見本のメモ（セクション 3 つ・入れ子・いろいろなブロック・ページへのリンク）が 21 件入っている |
 | other@test.com | password | 他人のメモが見えないことの確認用（メモが 1 件ある） |
 
 `/signup` から新しく登録することもできます。
