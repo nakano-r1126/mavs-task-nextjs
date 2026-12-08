@@ -64,7 +64,7 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 		() =>
 			Promise.all([api("/articles"), api("/sections")])
 				.then(async ([memosResponse, sectionsResponse]) => {
-					// サインイン画面への移動は useApi に任せる
+					// ログイン情報は useApi が消し、サインイン画面へは useRequireLogin が移す
 					if (memosResponse.status === 401 || sectionsResponse.status === 401) return;
 					if (!memosResponse.ok || !sectionsResponse.ok) throw new Error();
 					const memosData: ListArticlesResponse = await memosResponse.json();
@@ -138,7 +138,7 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 					method: "PUT",
 					body: JSON.stringify({ parentId, sectionId, ids }),
 				});
-				if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
+				if (response.status === 401) return; // ログイン情報は useApi が消し、サインイン画面へは useRequireLogin が移す
 				if (!response.ok) {
 					await recover(
 						response,

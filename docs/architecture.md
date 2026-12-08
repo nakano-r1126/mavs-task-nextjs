@@ -76,11 +76,12 @@ flowchart TB
   req["リクエスト"] --> cors["CORS・cookie-parser・JSON"]
   cors --> router["ルーター<br>routes/&lt;機能&gt;/&lt;機能&gt;.router.ts"]
   router --> auth["authenticate（auth: true のとき）<br>middleware/authenticate.ts"]
-  auth --> handle["handle()：入力の検証（zod）→ ハンドラー → 出力の整形（zod）<br>routes/apiRouter.ts"]
+  auth --> raw["express.raw（rawBody のルートだけ）<br>画像のバイト列を読む。認証のあとなので、ログインしていない人の大きな本文は読まない"]
+  raw --> handle["handle()：入力の検証（zod）→ ハンドラー → 出力の整形（zod）<br>routes/apiRouter.ts"]
   handle --> service["サービス<br>services/&lt;機能&gt;/&lt;機能&gt;Service.ts"]
   service --> prisma["Prisma（モデル）<br>prisma/schema.prisma"]
   prisma --> db[("PostgreSQL")]
-  handle -. 例外 .-> err["errorHandler<br>{ message, issues? } と 400・401・404・409・500"]
+  handle -. 例外 .-> err["errorHandler<br>{ message, issues? } と 400・401・404・409・413・500・502"]
 ```
 
 | 層 | 場所 | 役割 |
@@ -100,6 +101,7 @@ flowchart TB
 flowchart TB
   layout["app/(default)/layout.tsx<br>LoginProvider：ログイン中のユーザー（GET /users/me）"]
   layout --> signin["/signin・/signup<br>LoginForm・SignupForm"]
+  layout --> settings["/settings<br>ProfileForm・PasswordForm"]
   layout --> memosLayout["/memos の layout.tsx<br>MemosProvider：メモとセクションの一覧"]
   memosLayout --> sidebar["Sidebar<br>セクションの見出し・メモの木（MemoTree）<br>並べ替え（dnd-kit）・移動・削除"]
   memosLayout --> editor["MemoEditor（/memos/[id]）<br>タイトル・本文（BlockNote）<br>自動保存（useAutoSave）"]
@@ -110,7 +112,7 @@ flowchart TB
 | `app/(default)/` | 画面（URL ごとのページ） |
 | `app/contexts/` | 画面をまたいで共有する状態。`login.tsx`（ログイン中のユーザー）、`memos.tsx`（メモとセクションの一覧と、その追加・更新・削除・並べ替え・移動） |
 | `app/components/` | 画面の部品。`Sidebar`・`MemoTree`・`MemoListItem`・`MemoEditor`・`MemoContentEditor` など |
-| `app/hooks/` | 部品から使う処理。`useAutoSave`（入力が 0.8 秒止まったら保存）、`useApi`（401 ならログインを外す）、`useRequireLogin`（ログインしていなければサインインへ。移動はここだけ）、`useExpandedMemos`（開閉の状態を localStorage に）、`usePreventPageSelectAll`（入力欄の外の ⌘A で画面全体を選ばない） |
+| `app/hooks/` | 部品から使う処理。`useAutoSave`（入力が 0.8 秒止まったら保存）、`useApi`（401 ならログインを外す）、`useRequireLogin`（ログインしていなければサインインへ。移動はここだけ）、`useExpandedMemos`（開閉の状態を localStorage に）、`usePreventPageSelectAll`（入力欄の外の ⌘A で画面全体を選ばない）、`useHoldSpaceToDrop`（Space を押したまま ↑↓ で並べ替える） |
 | `app/lib/` | 画面に依存しない関数。`api.ts`（Cookie 付きの fetch）、`memoTree.ts`（一覧から木を組み立てる）、`memoText.ts`（本文の JSON から見えている文字だけを取り出す）、`memoSearch.ts`（タイトルと本文から探し、当たったところと前後を返す） |
 | `components/ui/` | shadcn/ui の部品（ボタン・ダイアログ・メニューなど） |
 

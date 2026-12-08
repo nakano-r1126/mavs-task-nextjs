@@ -43,7 +43,16 @@ irm https://mise.run/powershell | iex
 - **`mise use` は使わない**：リポジトリに `mise.toml`（Node 24.2.0）があるので、リポジトリ直下で `mise install` するだけでよい。`mise trust` を求められたら許可してよい（中身は Node のバージョン指定だけ）
 - 確認：リポジトリ直下で `node -v` が `v24.2.0` になる。フォルダの外では元のバージョンに戻る
 
-## 2. リポジトリの状態を確認する
+## 2. リポジトリを用意する
+
+まだ clone していなければ、HTTPS で clone する（公開リポジトリなので、GitHub のアカウント・SSH キー・ログインなしで取れる）。
+
+```bash
+git clone https://github.com/nakano-r1126/mavs-task-nextjs.git
+cd mavs-task-nextjs
+```
+
+clone 済みなら、状態を確認する。
 
 ```bash
 git status
@@ -52,12 +61,30 @@ git branch -a
 ```
 
 - 別PCで push したブランチがあれば、どれで作業を続けるかユーザーに確認する
-- SSH キーがないPCでは `git@github.com:` の clone/push が失敗する。その場合は HTTPS の URL を使う（`git remote set-url origin https://github.com/<user>/mavs-task-nextjs.git`）
+- remote が `git@github.com:`（SSH）で、SSH キーがない PC では fetch・push が失敗する。HTTPS に変える：`git remote set-url origin https://github.com/nakano-r1126/mavs-task-nextjs.git`
+- **動かすだけなら GitHub のアカウントは要らない**。push するときだけ、リポジトリに書き込める GitHub のアカウントでの認証が要る（リポジトリの持ち主とは別のアカウントなら、持ち主が Settings → Collaborators で招待しておく）。HTTPS の push には GitHub のパスワードは使えない。Windows は Git for Windows に入っている Git Credential Manager が、初めての push でブラウザのログイン画面を出す。Mac の標準の Git にはそれがないので、パスワードを聞かれたら Personal Access Token（GitHub の Settings → Developer settings で作る）を入れるか、SSH キーを作って GitHub に登録し、remote を SSH にする（どちらにするかはユーザーに選んでもらう）。トークンや秘密鍵をファイルやチャットに書かない
+- コミットの名前とメールアドレス（`git config user.name` / `user.email`）が空なら、ユーザーに決めてもらう（勝手に入れない）
+
+### push できるようにする（Mac で SSH キーを作る）
+
+当日もコミット・push するなら、作業を始める前にやっておく（push の直前に止まらないように）。
+
+```bash
+ls ~/.ssh/id_ed25519.pub 2>/dev/null || ssh-keygen -t ed25519 -C "<GitHub のメールアドレス>"   # すでに鍵があれば作らない。パスフレーズはユーザーが決めて入力する
+pbcopy < ~/.ssh/id_ed25519.pub        # 公開鍵（.pub）をクリップボードへ。秘密鍵（.pub でないほう）は誰にも渡さない
+```
+
+1. ユーザーに、GitHub の Settings → SSH and GPG keys → New SSH key で、コピーした公開鍵を貼って登録してもらう（ブラウザでの操作はユーザーが行う）
+2. つながるか確かめる：`ssh -T git@github.com`（初めては「Are you sure you want to continue connecting」と聞かれるので yes。`Hi nakano-r1126!` と出れば OK）
+3. remote を SSH にする：`git remote set-url origin git@github.com:nakano-r1126/mavs-task-nextjs.git`
+4. 試しにブランチを push して通るか確かめる（main には push しない）
+
+- メールアドレスはユーザーに聞く（勝手に入れない）。`-C` はただの目印なので、省いてもよい
 
 ## 3. パッケージと環境変数
 
 ```bash
-mise install                         # mise がある場合
+mise trust && mise install           # mise がある場合（trust は、このフォルダの mise.toml を使ってよいと伝える）
 cd frontend && npm install
 [ -f .env ] || cp .env.example .env  # 既存の .env は上書きしない
 cd ../backend && npm install         # Prisma クライアント（src/generated/prisma）も生成される
@@ -79,8 +106,9 @@ docker compose up --build
 ```
 
 長く動き続けるので、バックグラウンドかユーザーのターミナルで動かす。
+初めての PC・`git pull` のあとは `--build` を付ける（画像の置き場所のボリュームと、API が書き込めるフォルダがイメージの作成時に作られるため）。
 起動したら次を確認する。
-- http://localhost:3000 にトップページ（TOP）が出る
+- http://localhost:3000 を開くと、ログインしていないのでサインイン画面（`/signin`）に移る
 - http://localhost:3000/signin で `sample@test.com` / `password` でログインでき、サイドバーの左下に名前とメールアドレスが出る
 - http://localhost:3001 で API が応答する（ログに `API Server Start`。`/` にはルートがないので `Cannot GET /`（404）が返るのが正常）
 
@@ -103,6 +131,7 @@ npm run report    # 結果を HTML で開く（普段のブラウザで開く）
 
 - **画面が移らない・「読み込み中…」や「移動しています…」のまま**：開発用のサーバーがコンパイル中のことが多い（ファイルを直した直後は数十秒かかることがある）。`docker compose logs -f mavs-task` で `Compiled` が出るまで待つ。発表の前には、使う画面を一度ずつ開いておく
 - **API がつながらない（E2E が `socket hang up`・`ECONNRESET` で落ちる）**：ブランチの切り替えや `git pull` で backend のファイルが一度にたくさん変わると、nodemon の再起動が重なり、前のプロセスがポート 3001 を使ったまま新しいプロセスが起動できずに止まることがある（`docker compose logs mavs-task-api` に `EADDRINUSE`・`app crashed`）。`docker compose restart mavs-task-api` で戻る（データは消えない）
+- **画像を貼るとエラーの通知が出る**（`docker compose logs mavs-task-api` に `EACCES`）：画像の置き場所のフォルダを作る前の古いイメージで動いている。`docker compose up --build` で作り直す（データは消えない）
 - **ポートが使われている**（3000 / 3001 / 5432 / 80）：使っているプロセスを調べてユーザーに伝える。勝手に止めない
   - 5432：別プロジェクトの postgres コンテナが多い（`docker ps` で確認）
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く
