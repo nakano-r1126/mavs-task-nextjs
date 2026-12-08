@@ -33,11 +33,11 @@ flowchart TB
 
 `SectionService` も対象にしたのは、セクションを消すと中のメモも消える（CASCADE）ので、他人のセクションを消せると他人のメモまで消えてしまうため。
 
-`YoutubeService` も対象にした。サーバーが外へ取りに行く先が決まった場所だけであることは、SSRF を防ぐいちばん大事なルールなので、`fetch` をモックにして確かめる（本物の YouTube には取りに行かない）。
+`ImageService` も対象にした（他人の画像を見られないことは、他人のメモと同じルール）。`YoutubeService` も対象にした。サーバーが外へ取りに行く先が決まった場所だけであることは、SSRF を防ぐいちばん大事なルールなので、`fetch` をモックにして確かめる（本物の YouTube には取りに行かない）。
 
 `UserService` のパスワードの変更も、同じ理由で対象にした（今のパスワードを確かめずに変えられると、ログインしたままの画面から、ほかの人がアカウントを乗っ取れてしまう）。
 
-## テストの一覧（計 254 件）
+## テストの一覧（計 288 件）
 
 | ファイル | 種類 | 件数 | 主な内容 |
 |---|---|---|---|
@@ -50,11 +50,14 @@ flowchart TB
 | `services/sections/SectionService.test.ts` | 単体（例外） | 15 | 他人のセクションに触れない・並べ替えの 409 |
 | `services/users/UserService.test.ts` | 単体（例外） | 3 | 今のパスワードが正しいときだけパスワードを変え、ハッシュで保存する |
 | `services/youtube/YoutubeService.test.ts` | 単体（例外） | 19 | 取りに行く先が決まった 2 か所だけ・転送をたどらない、ID の形が違えば取りに行かない、大きすぎる・形が違う・JPEG でない返事、覚えておく |
+| `services/images/ImageService.test.ts` | 単体（例外） | 16 | 他人の画像を見られない、中身の先頭のバイトで種類を決める（SVG・HTML は受け付けない）、空・5MB 超は 400、DB に入れられなければ置いたファイルを消す |
+| `storage/imageStorage.test.ts` | 単体 | 7 | 置く・読む・消す、上書きしない、UUID でないキー（`../` など）は読み書きの前に断る |
 | `app.test.ts` | API | 4 | CORS（許可したオリジンだけ）、どのルートにも合わなければ 404 |
 | `routes/auth/auth.router.test.ts` | API | 6 | サインイン（Cookie で返し、本文にトークンを入れない・401・400）、サインアウト |
 | `routes/users/users.router.test.ts` | API | 15 | ユーザー登録（201・Cookie・409）、`GET /users/me`、名前・パスワードの変更（トークンのユーザーだけ・メールアドレスは受け取らない・400） |
 | `routes/articles/articles.router.test.ts` | API | 27 | メモの API の認証・ステータス・本文の形・`/order` と `/:id` の取り違え |
 | `routes/sections/sections.router.test.ts` | API | 14 | セクションの API の認証・ステータス・本文の形 |
+| `routes/images/images.router.test.ts` | API | 11 | 画像の API の認証、画像のバイト列のまま受け取る、画像でない Content-Type は 400、5MB 超は 413、返すときの種類とヘッダー（キャッシュ・同じサイトだけ・nosniff） |
 | `routes/youtube/youtube.router.test.ts` | API | 5 | 動画の API の認証・ID の形・本文の形・404 と 502 |
 
 （パスは `backend/src/` から。テストは対象のファイルの隣に置く）
@@ -67,6 +70,7 @@ flowchart TB
 | `tests/memos.spec.ts` | 2 | 新しいメモを作って書くと自動で保存され、再読み込みしても残る、サイドバーから削除すると一覧から消える |
 | `tests/isolation.spec.ts` | 1 | ほかのユーザーのメモは、API に直接送っても（取得・更新・削除）404、画面で URL を開いても「見つかりません」、持ち主のメモは残る |
 | `tests/search.spec.ts` | 2 | すべてのメモから探すとタイトルに当たったメモが先に出て、押すと開く・Esc で木に戻る、見出しのメニューからセクションの中だけを探せる、本文の JSON の形を表す言葉（`paragraph`・`red`）には当たらない |
+| `tests/images.spec.ts` | 3 | 「/」→「画像」で上げた画像が出て、開き直しても残る（本文には ID だけ）、画像でないファイル（中身が SVG）は上げられない、ほかのユーザーの画像は ID を知っていても 404 |
 | `tests/settings.spec.ts` | 1 | ユーザー名を変えるとサイドバーにも出る、メールアドレスは表示だけ |
 
 （パスは `e2e/` から）

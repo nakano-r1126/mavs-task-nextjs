@@ -14,6 +14,7 @@ flowchart LR
     next["frontend<br>Next.js 15<br>:3000"]
     api["backend<br>Express 4 + Prisma 7<br>:3001"]
     db[("PostgreSQL 12<br>:5432")]
+    uploads[("画像の置き場所<br>ボリューム")]
     pgadmin["pgAdmin 4<br>:80"]
   end
 
@@ -25,6 +26,7 @@ flowchart LR
 
   ui -->|"API（fetch、credentials: include）<br>Cookie: token=JWT"| api
   api -->|Prisma| db
+  api -->|画像の中身| uploads
   pgadmin -->|テーブルを見る| db
   api -->|"動画のタイトル・サムネイル<br>（決まった 2 か所だけ）"| oembed
   ui -.->|"▶ を押したときだけ"| player
@@ -32,6 +34,7 @@ flowchart LR
 
 - 画面（Next.js）と API（Express）は別のサーバー。ブラウザが API を直接呼ぶ（Next.js のサーバーは API を中継しない）
 - 別のオリジン（`:3000` → `:3001`）から Cookie 付きで呼ぶので、API は CORS で `http://localhost:3000` だけを許し、`credentials: true` にしている（`config/cors-config.ts`）
+- 本文に貼った画像は、情報（持ち主・種類）を DB に、中身をボリュームのファイルに置く（DB に中身を入れない。本番ならバケットに替える）。画面の `<img>` が API から読む（Cookie で持ち主を確かめる）
 - 外部と通信するのは、YouTube の動画のカードだけ。サーバーは決まった 2 か所へ、動画の ID から組み立てた URL で取りに行く（SSRF を防ぐため。[decisions.md](decisions.md) の「YouTube の動画のカード」）。ブラウザは ▶ を押すまで YouTube と通信しない
 - 起動すると、backend は `.env` の用意（`JWT_SECRET` がなければ作る）→ Prisma クライアントの生成 → マイグレーション → テストユーザーの投入 をしてから立ち上がる。DB を手で用意しなくてよい
 

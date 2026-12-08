@@ -8,6 +8,7 @@ erDiagram
   users ||--o{ sections : "作る（author_id）"
   sections |o--o{ articles : "一番上の階層のメモを入れる（section_id）"
   articles |o--o{ articles : "中にメモを入れる（parent_id）"
+  users ||--o{ images : "上げる（author_id）"
 
   users {
     int id PK
@@ -38,7 +39,17 @@ erDiagram
     timestamp created_at
     timestamp updated_at
   }
+
+  images {
+    uuid id PK "置き場所のファイルの名前にも使う"
+    varchar mime_type "中身から決めた種類"
+    int size "大きさ（バイト）"
+    int author_id FK "→ users.id"
+    timestamp created_at
+  }
 ```
+
+メモの本文（`articles.content` の JSON）の画像のブロックは、`images.id` を書いて画像を使う。外部キーではない（画像はメモではなくユーザーにひもづけるので、別のメモにコピーしても同じ画像を見られる）。
 
 ## テーブル
 
@@ -98,3 +109,17 @@ erDiagram
 |---|---|---|
 | sample@test.com | password | 普段の確認用 |
 | other@test.com | password | 他人のメモに触れないことの確認用（メモが 1 件ある） |
+
+### images（本文に貼った画像の情報）
+
+画像の中身（バイト列）は DB に入れず、置き場所（ローカルでは Docker のボリューム `mavs-task-uploads` の `/usr/src/uploads`。本番ならバケット）に、`id` の名前のファイルで置く。
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | uuid | 主キー。サーバーが作る（推測されにくい）。置き場所のファイルの名前にも使う |
+| mime_type | varchar(50) | 中身の先頭のバイトから決めた種類（`image/png`・`image/jpeg`・`image/gif`・`image/webp`）。送られてきた種類は使わない |
+| size | int | 大きさ（バイト）。5MB まで |
+| author_id | int | 上げたユーザー。→ `users.id`、ON DELETE CASCADE（ユーザーを消すと情報も消える。ファイルの掃除は改善点） |
+| created_at | timestamp | 上げた日時 |
+
+インデックス：`(author_id)`。
