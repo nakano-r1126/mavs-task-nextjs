@@ -90,11 +90,11 @@ docker compose up --build
 
 ```bash
 cd e2e
-npm test          # 10 件、1 分ほど。テストのたびに新しいユーザーを登録するので、sample のデータは変わらない
+npm test          # 13 件、1 分ほど。テストのたびに新しいユーザーを登録するので、sample のデータは変わらない
 npm run report    # 結果を HTML で開く（普段のブラウザで開く）
 ```
 
-- 10 件すべて通れば、画面・API・DB がつながって動いている
+- 13 件すべて通れば、画面・API・DB がつながって動いている
 - 「http://localhost:3000 に接続できません」で止まったら、アプリが起動していない（4 を先に）
 - 初めて開く画面のコンパイルに時間がかかるので、テストの前に `global-setup.ts` が画面を 1 回ずつ開く（数十秒待つことがある）
 - トレース（操作の記録）の再生画面は Service Worker が要るので、Claude アプリの中のブラウザでは開けない。普段の Chrome などで開く
@@ -102,6 +102,7 @@ npm run report    # 結果を HTML で開く（普段のブラウザで開く）
 ## よくあるトラブル
 
 - **画面が移らない・「読み込み中…」や「移動しています…」のまま**：開発用のサーバーがコンパイル中のことが多い（ファイルを直した直後は数十秒かかることがある）。`docker compose logs -f mavs-task` で `Compiled` が出るまで待つ。発表の前には、使う画面を一度ずつ開いておく
+- **API がつながらない（E2E が `socket hang up`・`ECONNRESET` で落ちる）**：ブランチの切り替えや `git pull` で backend のファイルが一度にたくさん変わると、nodemon の再起動が重なり、前のプロセスがポート 3001 を使ったまま新しいプロセスが起動できずに止まることがある（`docker compose logs mavs-task-api` に `EADDRINUSE`・`app crashed`）。`docker compose restart mavs-task-api` で戻る（データは消えない）
 - **ポートが使われている**（3000 / 3001 / 5432 / 80）：使っているプロセスを調べてユーザーに伝える。勝手に止めない
   - 5432：別プロジェクトの postgres コンテナが多い（`docker ps` で確認）
   - 80：Mac 標準の Apache（`/usr/sbin/httpd`）が使っていることがある。このとき起動しないのは pgAdmin だけで、アプリ本体（3000 / 3001 / postgres）は動く

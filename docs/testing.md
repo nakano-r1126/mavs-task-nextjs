@@ -97,7 +97,7 @@ E2E（アプリを `docker compose up` で起動してから）：
 ```bash
 cd e2e
 npm install && npm run install:browser   # 初めてだけ
-npm test                                 # 10 件、1 分ほど
+npm test                                 # 13 件、1 分ほど
 npm run report                           # 結果を HTML で開く（テストごとに、最後の画面のスクリーンショットと、操作を再生できる記録（トレース）も見られる）
 ```
 
