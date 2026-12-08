@@ -112,7 +112,7 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 					autoFocus={memo.title === ""}
 					onChange={(event) => change({ title: event.target.value, content })}
 					onKeyDown={(event) => {
-						// Enter で本文へ移る（Notion と同じ）
+						// Enter で本文へ移る
 						if (event.key === "Enter" && !event.nativeEvent.isComposing) {
 							event.preventDefault();
 							focusContent.current?.();
