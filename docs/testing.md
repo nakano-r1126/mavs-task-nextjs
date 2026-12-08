@@ -14,9 +14,9 @@ flowchart TB
 
 | 種類 | 道具 | 確かめること | 確かめないこと |
 |---|---|---|---|
-| 単体テスト | vitest | zod のスキーマ（境界値・空白・日本語の文言・受け取らない項目）、`AuthService`（トークンの発行・検証・期限）、`ArticleService`・`SectionService` の絞り込み（下の「例外」） | HTTP のつながり |
+| 単体テスト | vitest | zod のスキーマ（境界値・空白・日本語の文言・受け取らない項目）、`AuthService`（トークンの発行・検証・期限）、画像の置き場所（`imageStorage`）、`ArticleService`・`SectionService`・`UserService`・`ImageService`・`YoutubeService`（下の「例外」） | HTTP のつながり |
 | API テスト | vitest + supertest | `createApp()` にリクエストを送り、ルート・入力の検証・認証（Cookie）・CORS・ステータス・本文の形・レスポンスにない項目が出ないこと。サービスは `vi.mock` でモックにする | バリデーションの細部（代表の 1 つだけ。細部は単体テスト）、DB |
-| E2E | Playwright（`e2e/`） | 本物のブラウザ・API・DB をつないだ画面の流れ（登録・サインイン・ログアウト、メモの作成・自動保存・削除、検索、設定）と、他人のメモに触れないこと | 入力のルールの細部・エラーの文言（単体テスト）、どの画面の操作も（数を絞る） |
+| E2E | Playwright（`e2e/`） | 本物のブラウザ・API・DB をつないだ画面の流れ（登録・サインイン・ログアウト・期限切れ、メモの作成・自動保存・削除、検索、画像、設定）と、他人のメモ・画像に触れないこと | 入力のルールの細部・エラーの文言（単体テスト）、どの画面の操作も（数を絞る） |
 
 ### 書かないテスト
 
@@ -24,7 +24,7 @@ flowchart TB
 
 ### 例外：他人のデータに触れないこと
 
-**他人のメモを読み書き・削除できないこと**は、このアプリでいちばん守りたいルールなので、CI でも毎回確かめたい。E2E でも確かめているが、E2E はアプリと DB の起動が要り CI では動かしにくいため、`ArticleService` と `SectionService`（と `UserService` のパスワードの変更）だけは Prisma をモックにした単体テストを書いた。
+**他人のメモを読み書き・削除できないこと**は、このアプリでいちばん守りたいルールなので、CI でも毎回確かめたい。E2E でも確かめているが、E2E はアプリと DB の起動が要り CI では動かしにくいため、`ArticleService` と `SectionService`（と `UserService` のパスワードの変更、`ImageService`、`YoutubeService`）だけは、Prisma（`YoutubeService` は `fetch`）をモックにした単体テストを書いた。
 
 - 条件に `authorId`（トークンのユーザー）が入っているか
 - 自分のものでなければ `update`・`delete` を呼ばないか（404 にする）

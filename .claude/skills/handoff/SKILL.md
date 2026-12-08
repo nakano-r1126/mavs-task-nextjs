@@ -29,8 +29,9 @@ git log --oneline -10
 - 作業途中の状態を別PCに渡す方法は次の2つ。どちらにするかはユーザーに選んでもらう
   - 途中の状態を `WIP:` 付きでコミットして push する（履歴に残る。PR を出す前に整理できる）
   - キリのいいところまで進めてからコミットする
+- main には直接コミットしない。今のブランチが main なら、先に機能のブランチを切る（`git switch -c <ブランチ名>`。CLAUDE.md の「ブランチと PR の流れ」）
 - push する：`git push -u origin <ブランチ名>`
-  SSH キーがないPCでは HTTPS の remote を使う
+  SSH キーがないPCでは HTTPS の remote を使う。push にはリポジトリに書き込める GitHub のアカウントが要る（別のアカウントなら、リポジトリの Collaborators に招待されていること）
 
 ## 4. ユーザーに伝える
 

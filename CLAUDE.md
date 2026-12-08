@@ -51,9 +51,10 @@ e2e/        E2E テスト（Playwright 1.65.2。frontend・backend とは別の 
 
 #### ルーターの書き方（`routes/apiRouter.ts`）
 - `createApiRouter({ basePath, tag })` でルーターを作り、`route({ method, path, summary, request, response, ... }, handler)` で API を足す。1 つの定義から、Express のルートと OpenAPI の定義の両方が登録される（コードとドキュメントがずれない）
+- `route()` のほかの項目：`status`（成功のステータス。作成は 201）、`errors`（400・401・500 以外で起こりうるステータス。ドキュメントに載る）、`tokenCookie`（Cookie を発行する `'set'`・消す `'clear'` をドキュメントに載せる）、`rawBody`（本文を JSON ではなくバイト列（Buffer）で受け取る。`authenticate` のあとで読むので、ログインしていない人の大きな本文は読まない）、`file`（JSON ではなくファイルそのものを返す。ハンドラーは `{ contentType, data }` を返す）
 - `route()` の中の `handle()` が、入力の検証（だめなら 400）、型付け、レスポンスのスキーマでの parse（スキーマにない項目を落とす）、例外の受け渡しを引き受ける。**ルーターには型注釈も `as` も try/catch も書かない**
 - `auth: true` で `authenticate` を通す（ハンドラーの第 2 引数の `jwtPayload` にユーザーが入る）
-- 例外は `middleware/errorHandler.ts` がまとめてレスポンスにする：`HttpException` の子（400・401・404 など）はそのステータス、想定外のエラーは 500（中身は外に出さない）。どのルートにも一致しなければ 404。エラーの形は `{ message, issues? }`（`schemas/common.schema.ts` の `ErrorResponse`）
+- 例外は `middleware/errorHandler.ts` がまとめてレスポンスにする：`HttpException` の子（400・401・404・409 など）はそのステータス、JSON として読めない本文は 400、本文が上限より大きければ 413、想定外のエラーは 500（中身は外に出さない）。どのルートにも一致しなければ 404。エラーの形は `{ message, issues? }`（`schemas/common.schema.ts` の `ErrorResponse`）
 - 入力チェックのエラーメッセージは日本語（`z.config(z.locales.ja())`）。項目ごとに分かりやすい文にしたいときはスキーマに書く
 
 #### API のスキーマ（zod）の決まり
@@ -83,7 +84,7 @@ import のパスは `.js` で書く（NodeNext の決まり。`.ts` ファイル
 1. `POST /auth/signin` に `{ email, password }` を送る → トークンが **httpOnly の Cookie**（名前 `token`）で発行され、本文はユーザー `{ id, name, email }`（本文にトークンは入れない）。メールアドレスかパスワードが違えば 401、入力の形式が違えば 400（どちらも `{ message }`）。照合は `UserService.authenticate`（email で 1 人を探してから bcrypt で照合。見つからないときもダミーのハッシュで照合して、返事の速さで登録済みかが分からないようにする）
    - ユーザー登録 `POST /users`（201）でも、同じくトークンを Cookie で発行し、そのままログインした状態にする。メールアドレスが登録済みなら 409（DB の UNIQUE 制約の違反 P2002 を `ConflictException` に変える）
    - 設定：`PUT /users/me`（名前だけ。メールアドレスはサインインに使う ID なので変えない）、`PUT /users/me/password`（今のパスワードが違えば **400**。401 にすると画面がサインインへ移ってしまうため）。どちらもトークンのユーザー本人だけを変える。入力のルールは登録と同じ（backend は `user.schema.ts` の項目ごとのルール、frontend は `lib/userRules.ts` を共有）
-2. フロントはトークンを持たない（読めない）。`LoginContext`（`frontend/src/app/contexts/login.tsx`）にはユーザーだけを入れる。API は `lib/api.ts` の `apiFetch()` で呼ぶ（`credentials: 'include'` でブラウザが Cookie を付ける）
+2. フロントはトークンを持たない（読めない）。`LoginContext`（`frontend/src/app/contexts/login.tsx`）にはユーザーだけを入れる。API は `lib/api.ts` の `apiFetch()` で呼ぶ（`credentials: 'include'` でブラウザが Cookie を付ける）。画面からは `hooks/useApi.ts` の `useApi()` を使う（401 なら画面のログイン情報を消すだけ）。サインイン画面へ移すのは、ログインが必要な画面の `hooks/useRequireLogin.ts` の 1 か所だけ（期限切れなら `?expired=1` を付ける）。画面で自分で移動を書かない
 3. ページを開いたとき（再読み込み・URL を直接開く・新しいタブ）だけ、`GET /users/me` でログインしているかを確かめる。確認中は `checking` が true
 4. 認証が必要な API は `middleware/authenticate.ts` が Cookie のトークンを検証し、`req.jwtPayload` に `{ userId }` を入れる（ない・不正・期限切れなら 401）。有効なら、期限を延ばしたトークンを Cookie で発行し直す（スライディング。操作している間はログインが続く）
 5. `POST /auth/signout` で Cookie を消す（ログインしていなくても呼べる）。ルーターで Cookie を扱うときは、ハンドラーの第 2 引数の `tokenCookie.set(userId)` / `tokenCookie.clear()` を使う（Cookie の名前と設定は `config/cookie-config.ts` と `tokenCookie.ts` にだけ書く）
@@ -102,14 +103,14 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 
 - backend のチェック：`cd backend` で `npm run lint`（ESLint）、`npm run typecheck`、`npm test`（vitest。単体テストと API テスト）、`npm run build`
 - テストの方針（テストピラミッド。種類ごとに確かめることを分け、同じことをくり返さない）
-  - **単体テスト**：ルールの細部。`AuthService`（トークンの発行・検証）と、zod のスキーマ（入力のバリデーション：境界値・空白・文言）
+  - **単体テスト**：ルールの細部。`AuthService`（トークンの発行・検証）と、zod のスキーマ（入力のバリデーション：境界値・空白・文言）、画像の置き場所（`storage/imageStorage.ts`。一時フォルダに本物のファイルを書く）
   - **API テスト**（supertest）：HTTP の動き。`createApp()`（`src/app.ts`）にリクエストを送り、ルート → `handle()` → スキーマ → 認証 → Cookie のつながり、ステータス、本文の形を確かめる。サービスは `vi.mock` でモックにする（DB は使わない）。バリデーションは代表の 1 つだけ（細部は単体テスト）
   - **E2E**（Playwright、`e2e/`）：画面と DB を含む全体。他人のメモに触れないことも、本物の DB で確かめる（ローカルで実行。CI では動かさない）。テストのたびに新しいユーザーを API で登録して使い、sample などのデータを書き換えない。画面の流れを見るテスト以外は、準備を API で行う
   - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
-  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）、`UserService` のパスワードの変更（今のパスワードを確かめること）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`・`UserService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる
+  - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）、`UserService` のパスワードの変更（今のパスワードを確かめること）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`・`UserService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる。同じ理由で、`ImageService`（他人の画像を読めないこと・画像の種類の確かめ・使われていない画像の掃除。Prisma と置き場所をモック）と `YoutubeService`（決まった 2 か所にしか取りに行かないこと＝SSRF を防ぐ。`fetch` をモック）も単体テストを書く
 - テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
 - E2E：`docker compose up` でアプリを起動してから、`cd e2e && npm install && npm run install:browser`（初めてだけ）→ `npm test`（`npm run report` で結果を HTML で開く。`playwright-report/`・`test-results/` は git に入れない）
-- frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない）
+- frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない。CI では型チェックを `next build` の中で行う）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
 - フロントで API の型が要るときは、`src/app/types/api.d.ts` の `components["schemas"]["名前"]` を使う（手で型を書かない）
@@ -133,7 +134,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - **公開リポジトリ**なので、秘密情報をコミットしない（課題ページの内容、API キー、`.env` など）。ローカル開発用の DB パスワードやテストユーザーは元から公開されているので問題ない
 - 既存のコードスタイルに合わせる（バックエンドは TypeScript + ESM でコメントは日本語、フロントはタブインデントの TSX + Tailwind CSS。CSS Modules は使わない）
 - フロントの画面の部品は shadcn/ui（`frontend/src/components/ui/`）を使う。足すときは `cd frontend && npx shadcn@latest add <部品>`。React 19 なので、shadcn/ui の部品はそのまま使える（`Button`・`Input`・`AlertDialogOverlay` は React 18 だったときに `React.forwardRef` に直したもので、React 19 でもそのまま動く）
-- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモとセクションの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、セクションの見出しは `components/SectionHeading`、サイドバーの木は `components/MemoTree`（階層ごとに dnd-kit の DndContext を分け、同じ階層の中だけドラッグで並べ替える。別の階層へは「移動」のダイアログ `components/MoveMemoDialog`）、1 行は `components/MemoListItem`、開閉の状態は `hooks/useExpandedMemos.ts`（localStorage）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）。検索はサイドバーの `components/SearchBox`・`SearchResults`（API は呼ばず、一覧から `lib/memoSearch.ts` で探す。本文の文字は `lib/memoText.ts` で JSON から取り出す）
+- フロントの構成：メモの画面は `app/(default)/memos/layout.tsx`（サイドバー＋エディター）。メモとセクションの一覧は `contexts/memos.tsx` で共有し（並べ替えは先に画面を変えてから保存し、失敗したら戻す）、セクションの見出しは `components/SectionHeading`、サイドバーの木は `components/MemoTree`（階層ごとに dnd-kit の DndContext を分け、同じ階層の中だけドラッグで並べ替える。キーボードでは Space を押したまま ↑↓ で運べる（`hooks/useHoldSpaceToDrop.ts`）。別の階層へは「移動」のダイアログ `components/MoveMemoDialog`）、1 行は `components/MemoListItem`、開閉の状態は `hooks/useExpandedMemos.ts`（localStorage）、自動保存は `hooks/useAutoSave.ts`（入力が 0.8 秒止まったら PUT。保存は 1 つずつ順番に、メモを離れるときは残りを保存）。検索はサイドバーの `components/SearchBox`・`SearchResults`（API は呼ばず、一覧から `lib/memoSearch.ts` で探す。本文の文字は `lib/memoText.ts` で JSON から取り出す）
 - 使わない引数や変数は消す。`_` で始まる名前にして残す書き方はしない（ESLint でも例外にしていない）
 - `as` で型を言い張らない（入力は zod で検証して型を付ける）
 - backend の TypeScript は 5.9 系に固定（TypeScript 7 は typescript-eslint が未対応のため）
@@ -160,6 +161,20 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - PR の本文やコミットメッセージに、フォーク元の人やチームへの `@` メンション、フォーク元の Issue・PR 番号を書かない（相手に通知が届くため）
 - PR の本文は `.github/pull_request_template.md` の「何をしたか／なぜそうしたか／確認したこと」を埋める
 - コミットと push は、ユーザーの指示があるときだけ行う
+- PR は機能 1 つごとに出す。次の機能は、前の PR がマージされた main から切る（ブランチを積み重ねて大きな PR にしない。どうしても同じファイルを続けて直すときだけ積み、上から順にマージする）
+- PR は、ユーザーがブラウザで上の compare の URL から作る（`gh` が入っていない PC もある）。AI は PR のタイトルと本文を用意して渡す（タイトルに `feat:` などは付けない）
+- PR の本文やコミットメッセージで `@` を含む言葉（`@dnd-kit/core` など）を書くときは、バッククォートで囲む（GitHub がメンションと見なさないように）
+- コミットメッセージは、1 行目に要約、1 行空けて本文
+
+## AI（Claude Code）への決まり
+
+どの PC・どのアカウントの Claude でも同じように進めるため、ここに書いておく。
+
+- 返事・途中経過・まとめは、すべて日本語で書く
+- コードを書いたら、変更の内容と設計の意図をユーザーに説明する（発表でユーザーが自分で説明するため）
+- 公開リポジトリなので、作業した PC や場所が分かることは書かない。複数の PC を使う理由は「発表当日は別の PC で動かすため」とだけ書く
+- 課題ページの内容は、リポジトリにもメモリーにも書かない
+- パッケージやブラウザなど、ダウンロードが要るものは、入れる前にユーザーに確かめる
 
 ## 進捗
 
@@ -185,3 +200,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-07（続き 8）：提出物のドキュメントをマージ（PR #24）。設定ページを作成（`feat/settings`）：`PUT /users/me`（名前だけ。メールアドレスは表示だけで変えない）・`PUT /users/me/password`（今のパスワードを確認。違えば 400）、画面 `/settings`（プロフィールとパスワードの 2 つのカード。サイドバーのユーザーのメニューに「設定」）、入力のルールを登録と共通に（`lib/userRules.ts`）。テストは計 230 件。curl とブラウザで確認済み（確認用のユーザー settings-check3@test.com をローカルの DB に作った）。E2E（Playwright 1.65.2）を `e2e/` に追加（ログイン・メモの作成と削除・他人のメモは 404・設定・期限切れの 8 件。開発用のサーバーの初めてのコンパイルで落ちないよう、事前に画面を開く `global-setup.ts`）。親・セクションの外部キーを author_id との組（複合の外部キー）に変えた（マイグレーション `same_author_foreign_keys`。他人のセクション・メモを指すデータを DB が拒否することを psql で確認）。あわせて見た目を Notion 風から変えた（アプリの色をティールに、エディターを白い「紙」として浮かせる、ロゴを上・ユーザーのメニューを下に）。ログインが切れたときに「読み込み中…」のまま止まることがあったのを直した（サインイン画面への移動を `useRequireLogin` の 1 か所にまとめ、`useApi` とログアウトは移動しない。移るまでの間は「サインイン画面へ移動しています…」とリンクを出す。期限切れで移ったときは、前の画面のエラーの通知を消す）。止まって見えたのは、ファイルを直した直後に開発用のサーバーの再コンパイル（数十秒）を待っていたのも重なっていた。サイドバーの何もないところで ⌘A を押すと画面全体が選ばれるのを止めた（`usePreventPageSelectAll`）。保存の履歴（アーカイブ）は作りかけたが、使い道がないので取り消した（DB のテーブルも消した）。サイドバーに検索を足した（Notion と違う見せ方にするため、ダイアログではなく、サイドバーのメモの木の代わりに結果を出す）：API・DB は変えず、画面が持っている全メモから探す。本文は JSON から見えている文字だけを取り出す（`lib/memoText.ts`。JSON のキーや色の名前には当たらない）。範囲は「すべて」か 1 つのセクション（見出しの「…」→「このセクション内を検索」でも）。⌘K で欄へ、↓↑ で結果を移る。E2E は 10 件（`search.spec.ts` を追加）。次はコミット（12-08 以降。機能ごとに PR を分ける）→ URL を貼ったときのカード（設計を相談中）
 - 2026-12-08：12-07 の作業を機能ごとに 8 つの PR に分けてマージ（PR #25 メモの画面の小さな不具合、#26 複合の外部キー、#27 見た目、#28 期限切れで止まる件、#29 設定、#30 E2E、#31 ⌘A、#32 検索）。同じファイルを複数の機能で直していたので、前の機能のブランチの上に次のブランチを積み、上から順にマージした。main で、backend のテスト 230 件・lint・型チェック、frontend の lint・型チェック、E2E 10 件が通ることと、ブラウザで一通りの操作（登録・ブロック・入れ子・セクションの作成・名前の変更・並べ替え・削除・移動・キーボードでの並べ替え・ページへのリンクと「削除されたメモ」・検索・⌘A・設定・期限切れ）を確認済み。ブランチを切り替えた直後に、nodemon の再起動が重なって backend が止まることがあった（`EADDRINUSE`。`docker compose restart mavs-task-api` で戻る）。次は URL を貼ったときのカード（設計を相談中）、README のスクショ、発表の準備
 - 2026-12-08（続き）：URL を貼ったときのカードは、SSRF の心配のない YouTube だけにした（PR #33）：URL から動画の ID だけを取り出し、サーバーが決まった 2 か所（`www.youtube.com/oembed`・`i.ytimg.com`）へ取りに行く。▶ を押すまでブラウザは YouTube と通信しない（再生は youtube-nocookie.com）。本文に画像を貼れるようにした（PR #34）：中身は DB に入れず Docker のボリューム（`mavs-task-uploads`）、DB の `images` には ID（UUID）・持ち主・種類・大きさだけ、本文には ID だけを書く。種類は中身の先頭のバイトで確かめる（SVG は不可）。`route()` に `rawBody`（バイト列で受け取る）と `file`（ファイルを返す）を足した。検索の当たったところを黄色にした（PR #35）。使われていない画像を API の起動のたびに消すようにした（`feat/image-cleanup`。待つ時間は「上げてから」1 日で測る限界があり、「使われなくなってから」で測るのは改善点）。テストは計 292 件、E2E は 13 件。**発表の PC では、`git pull` のあと一度 `docker compose up --build` で起動する**（画像のボリュームと、API が書けるフォルダを作るため。パッケージは足していないので node_modules のボリュームは作り直さなくてよい）。次は README の画面のスクショと発表の準備
+- 2026-12-08（続き 2）：ドキュメント全体を今のコードに合わせて直した（`docs/maintenance`。画面の仕様書の文言・API の一覧、構成図に 413・502 と画像の受け取り、ER 図、テスト方針の例外、技術選定に複合の外部キーの節、スキル）。別の PC・別の GitHub アカウントでも起動まで進められるよう、clone を HTTPS に（動かすだけならアカウント不要、push は Collaborators への招待が要る）、`mise trust` を足し、AI への作業の決まりを CLAUDE.md に書いた。次は発表の準備
