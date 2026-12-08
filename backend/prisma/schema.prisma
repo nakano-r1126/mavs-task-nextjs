@@ -8,17 +8,33 @@ generator client {
   importFileExtension = "js"
 }
 
+// テーブル定義書と ER 図（docs/er.md）を作る。npm run docs:er で動かす
+// （起動のときの prisma generate は client だけを動かす。package.json の postinstall・db:setup）
+generator markdown {
+  provider = "prisma-markdown"
+  output   = "../../docs/er.md"
+  title    = "ER 図・テーブル定義"
+}
+
 datasource db {
   provider = "postgresql"
 }
 
-// ユーザー
+/// ユーザー
+///
+/// @namespace テーブル
 model User {
+  /// 主キー（連番）
   id        Int       @id @default(autoincrement())
+  /// ユーザー名
   name      String    @db.VarChar(255)
+  /// メールアドレス。UNIQUE（同じアドレスで 2 回登録すると 409）
   email     String    @unique @db.VarChar(255)
+  /// パスワードの bcrypt のハッシュ（平文は保存しない）
   password  String    @db.VarChar(255)
+  /// 作成日時
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  /// 更新日時
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   articles  Article[]
   sections  Section[]
@@ -27,41 +43,60 @@ model User {
   @@map("users")
 }
 
-// サイドバーのセクション（「仕事」「趣味」など、メモを分ける見出し）。ユーザーが自分で作る
-// 一番上の「メモ」はこの表には入れない（いつもある置き場所。section_id が空のメモ）
+/// サイドバーのセクション（「仕事」「趣味」など、メモを分ける見出し）。ユーザーが自分で作る
+///
+/// 一番上の「メモ」はこの表に行を持たない（いつもある置き場所。`section_id` が空のメモ）。名前の変更や削除はできない
+///
+/// インデックス：`(author_id, position)`。一意の制約 `(id, author_id)`（メモがセクションを、組で指すため）
+///
+/// @namespace テーブル
 model Section {
+  /// 主キー（連番）
   id        Int       @id @default(autoincrement())
+  /// 見出しの名前（空白だけは不可）
   name      String    @db.VarChar(255)
-  // サイドバーでの並び順（小さいほど上）。新しいセクションは一番下に置く
+  /// サイドバーでの並び順（小さいほど上）。新しいセクションは一番下（最大値 + 1）
   position  Int       @default(0)
+  /// 作ったユーザー。→ `users.id`、ON DELETE CASCADE
   authorId  Int       @map("author_id")
+  /// 作成日時
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  /// 更新日時
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   // ユーザーを消すと、そのユーザーのセクションも消える
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   articles  Article[]
 
-  // 「自分のセクションを並び順に」取る一覧用
-  @@index([authorId, position])
   // メモがセクションを (id, author_id) の組で指すための一意の制約（メモの持ち主と同じ人のセクションにしか入れられないようにする）
   @@unique([id, authorId])
+  // 「自分のセクションを並び順に」取る一覧用
+  @@index([authorId, position])
   @@map("sections")
 }
 
-// メモ
+/// メモ。課題のベースのテーブル名のまま、メモを入れる（API も `/articles`）
+///
+/// インデックス：`(author_id, position, created_at DESC)`（サイドバーの一覧の順）、`(parent_id)`、`(section_id)`。PostgreSQL は外部キーにインデックスを自動で作らないので、絞り込みや CASCADE で使う列に付けている。一意の制約 `(id, author_id)`（中のメモが親を、組で指すため）
+///
+/// @namespace テーブル
 model Article {
+  /// 主キー（連番）
   id        Int       @id @default(autoincrement())
+  /// タイトル。空でもよい（「新しいメモ」を押した瞬間に作るため。画面では「無題」と出す）
   title     String    @db.VarChar(255)
+  /// 本文。BlockNote のブロックの JSON の文字列（前に保存したメモはマークダウンのことがあり、画面はどちらも読める）。画像のブロックは `images.id` を書いて画像を使う（外部キーではない）
   content   String
-  // サイドバーでの並び順（同じ親の中で、小さいほど上）。ドラッグで並べ替えると 0, 1, 2… を振り直す
-  // 新しいメモは、同じ親の中の一番小さい値より 1 小さくして一番上に置く
+  /// サイドバーの並び順。同じ親（一番上の階層なら、同じセクション）の中での順番で、小さいほど上。新しいメモは一番上（最小値 − 1）。ドラッグで並べ替えると 0, 1, 2… を振り直す
   position  Int       @default(0)
-  // 親のメモ（メモの中のメモ）。空なら一番上の階層
+  /// 親のメモ（メモの中のメモ）。空なら一番上の階層。`(parent_id, author_id)` の組で → `articles(id, author_id)`（持ち主が同じメモの中にしか入れられない）、ON DELETE CASCADE（親を消すと中のメモも消える）
   parentId  Int?      @map("parent_id")
-  // セクション。一番上の階層のメモだけが持つ（中のメモは親についていくので、いつも空）。空なら「メモ」
+  /// サイドバーのセクション。一番上の階層のメモにだけ入れ、中のメモはいつも空（親についていく）。空なら「メモ」。`(section_id, author_id)` の組で → `sections(id, author_id)`、ON DELETE CASCADE
   sectionId Int?      @map("section_id")
+  /// 書いたユーザー。→ `users.id`、ON DELETE CASCADE
   authorId  Int       @map("author_id")
+  /// 作成日時
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  /// 更新日時（並べ替え・移動では変えない）
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   // ユーザーを消すと、そのユーザーのメモも消える
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
@@ -74,6 +109,8 @@ model Article {
   // （サービスでも確かめているが、確かめ忘れたコードがあっても、他人のセクション・メモを指すデータを DB が作らせない）
   section   Section?  @relation(fields: [sectionId, authorId], references: [id, authorId], onDelete: Cascade)
 
+  // 中のメモが親を (id, author_id) の組で指すための一意の制約
+  @@unique([id, authorId])
   // 「自分のメモを並び順に」取る一覧用。PostgreSQL は外部キーにインデックスを自動で作らない
   // 並び順が同じとき（並べ替える前からあるメモはどれも 0）は、作成日の新しい順にする
   @@index([authorId, position, createdAt(sort: Desc)])
@@ -81,23 +118,28 @@ model Article {
   @@index([parentId])
   // セクションを消したときにメモを探す（CASCADE）
   @@index([sectionId])
-  // 中のメモが親を (id, author_id) の組で指すための一意の制約
-  @@unique([id, authorId])
   @@map("articles")
 }
 
-// 本文に貼った画像の情報。画像の中身（バイト列）は DB に入れず、保存先（ローカルでは Docker のボリューム、本番ならバケット）に置く
-// 画像はメモではなくユーザーにひもづける（本文の JSON に ID を書いて使う。別のメモにコピーしても同じ画像を見られる）
+/// 本文に貼った画像の情報。画像の中身（バイト列）は DB に入れず、置き場所（ローカルでは Docker のボリューム `mavs-task-uploads` の `/usr/src/uploads`。本番ならバケット）に、`id` の名前のファイルで置く
+///
+/// 画像はメモではなくユーザーにひもづける（本文の JSON に ID を書いて使う。別のメモにコピーしても同じ画像を見られる）
+///
+/// インデックス：`(author_id)`
+///
+/// @namespace テーブル
 model Image {
-  // 推測されにくい UUID。保存先のファイルの名前にもそのまま使う（ユーザーが付けた名前は使わない）
+  /// 主キー。サーバーが作る推測されにくい UUID。置き場所のファイルの名前にもそのまま使う（ユーザーが付けた名前は使わない）
   id        String   @id @default(uuid()) @db.Uuid
-  // 中身の先頭のバイトから決めた種類（image/png など）。送られてきた Content-Type は信じない
+  /// 中身の先頭のバイトから決めた種類（`image/png`・`image/jpeg`・`image/gif`・`image/webp`）。送られてきた Content-Type は信じない
   mimeType  String   @map("mime_type") @db.VarChar(50)
-  // 大きさ（バイト）
+  /// 大きさ（バイト）。5MB まで
   size      Int
+  /// 上げたユーザー。→ `users.id`、ON DELETE CASCADE（ユーザーを消すと情報も消える。ファイルは、起動のたびの掃除で消える。`ImageService` の `cleanupUnused`）
   authorId  Int      @map("author_id")
+  /// 上げた日時
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  // ユーザーを消すと、そのユーザーの画像の情報も消える（ファイルは、起動のたびの掃除で消える。ImageService の cleanupUnused）
+  // ユーザーを消すと、そのユーザーの画像の情報も消える
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([authorId])
