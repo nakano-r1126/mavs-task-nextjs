@@ -11,6 +11,9 @@ type ImageType = ImageData['mimeType'];
 // DB の種類の文字列を、受け付ける種類に絞る（as を使わずに型を付けるため）
 const toImageType = (value: string) => IMAGE_TYPES.find((type) => type === value);
 
+// 本文の中の、UUID の形の文字列（画像の ID）。掃除で、使われている画像を集めるのに使う
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
 const startsWith = (data: Buffer, bytes: number[], offset = 0) =>
   data.length >= offset + bytes.length && bytes.every((byte, index) => data[offset + index] === byte);
 
@@ -70,6 +73,41 @@ class ImageService {
     if (!data) throw new NotFoundException('画像が見つかりません');
     return { contentType: mimeType, data };
   }
+
+  /**
+   * 使われていない画像を消す（サーバーの起動のたびに 1 回。index.ts）
+   * 本文から画像を消した・メモごと消したときに、その場では消さない（⌘Z で戻す・別のメモにコピーした画像まで消えないように）
+   * 待つ時間は「上げてから」で測る。古い画像は、本文から消した直後の起動でも消える（「使われなくなってから」で測るのは改善点）
+   * - 全メモの本文から、UUID の形の文字列をすべて集める（JSON をきちんと読まず、ゆるく集める。拾いすぎても「消さない」側に倒れるだけで安全）
+   * - どこにも出てこない、かつ上げてから cleanupGraceSeconds（初期値 1 日）たった画像を、DB の行とファイルから消す
+   * - DB に行がないファイル（ユーザーを消したときに残ったものなど）も消す
+   * @returns 消した画像の数（DB の行・ファイル）
+   */
+  async cleanupUnused(now = new Date()): Promise<{ images: number; files: number }> {
+    const used = new Set<string>();
+    for (const { content } of await prisma.article.findMany({ select: { content: true } })) {
+      for (const match of content.toLowerCase().matchAll(UUID_PATTERN)) used.add(match[0]);
+    }
+
+    const cutoff = new Date(now.getTime() - uploadConfig.cleanupGraceSeconds * 1000);
+    const old = await prisma.image.findMany({ where: { createdAt: { lt: cutoff } }, select: { id: true } });
+    const unused = old.map(({ id }) => id).filter((id) => !used.has(id));
+    if (unused.length > 0) {
+      // 先に DB の行を消す（ファイルを消せなかったときは、次の掃除で「DB に行がないファイル」として消える）
+      await prisma.image.deleteMany({ where: { id: { in: unused } } });
+      for (const id of unused) await this.storage.remove(id);
+    }
+
+    // DB に行がないファイル
+    const keys = await this.storage.list();
+    const rows = await prisma.image.findMany({ where: { id: { in: keys } }, select: { id: true } });
+    const known = new Set(rows.map(({ id }) => id));
+    const strayFiles = keys.filter((key) => !known.has(key));
+    for (const key of strayFiles) await this.storage.remove(key);
+
+    return { images: unused.length, files: strayFiles.length };
+  }
 }
+
 
 export default ImageService;

@@ -5,8 +5,9 @@ import ImageService, { detectImageType } from './ImageService.js';
 
 // 他人の画像を見られないこと（セキュリティのルール）と、画像でないものを受け付けないことを確かめる（ArticleService と同じ例外）
 // DB は使わず Prisma をモックに、保存先はメモリの Map にする
-const image = vi.hoisted(() => ({ create: vi.fn(), findFirst: vi.fn() }));
-vi.mock('../../db/prisma.js', () => ({ default: { image } }));
+const image = vi.hoisted(() => ({ create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() }));
+const article = vi.hoisted(() => ({ findMany: vi.fn() }));
+vi.mock('../../db/prisma.js', () => ({ default: { image, article } }));
 
 const files = new Map<string, Buffer>();
 const storage: ImageStorage = {
@@ -17,6 +18,7 @@ const storage: ImageStorage = {
   remove: vi.fn(async (key: string) => {
     files.delete(key);
   }),
+  list: vi.fn(async () => [...files.keys()]),
 };
 const service = new ImageService(storage);
 // ログイン中のユーザーは sample（ID 1）
@@ -111,5 +113,53 @@ describe('見る（read）', () => {
     image.findFirst.mockResolvedValue({ id, mimeType: 'image/png', size: 1, authorId: 1 });
 
     await expect(service.read(sample, id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('使われていない画像の掃除（cleanupUnused）', () => {
+  const used = '11111111-1111-4111-8111-111111111111';
+  const unused = '22222222-2222-4222-8222-222222222222';
+  const stray = '33333333-3333-4333-8333-333333333333';
+  const now = new Date('2026-12-09T00:00:00.000Z');
+  // 本文の JSON（ID は大文字でも、どこに書いてあっても拾う）
+  const content = JSON.stringify([{ type: 'memoImage', props: { imageId: used.toUpperCase() } }]);
+
+  it('どの本文にも出てこない、1 日以上前の画像だけを、DB の行とファイルから消す', async () => {
+    files.set(used, PNG);
+    files.set(unused, PNG);
+    article.findMany.mockResolvedValue([{ content }, { content: '前の形（マークダウン）の本文' }]);
+    image.findMany
+      .mockResolvedValueOnce([{ id: used }, { id: unused }]) // 1 日以上前の画像
+      .mockResolvedValueOnce([{ id: used }]); // ファイルのうち、DB に行があるもの
+
+    expect(await service.cleanupUnused(now)).toEqual({ images: 1, files: 0 });
+
+    // 上げてから 1 日以上たったものだけを候補にする（上げてすぐ・⌘Z で戻すかもしれない画像は消さない）
+    expect(image.findMany.mock.calls[0][0]).toEqual({
+      where: { createdAt: { lt: new Date('2026-12-08T00:00:00.000Z') } },
+      select: { id: true },
+    });
+    expect(image.deleteMany).toHaveBeenCalledWith({ where: { id: { in: [unused] } } });
+    expect([...files.keys()]).toEqual([used]);
+  });
+
+  it('消すものがなければ、何も消さない', async () => {
+    files.set(used, PNG);
+    article.findMany.mockResolvedValue([{ content }]);
+    image.findMany.mockResolvedValueOnce([{ id: used }]).mockResolvedValueOnce([{ id: used }]);
+
+    expect(await service.cleanupUnused(now)).toEqual({ images: 0, files: 0 });
+    expect(image.deleteMany).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('DB に行がないファイル（ユーザーを消したときに残ったものなど）も消す', async () => {
+    files.set(used, PNG);
+    files.set(stray, PNG);
+    article.findMany.mockResolvedValue([{ content }]);
+    image.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: used }]);
+
+    expect(await service.cleanupUnused(now)).toEqual({ images: 0, files: 1 });
+    expect([...files.keys()]).toEqual([used]);
   });
 });
