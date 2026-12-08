@@ -6,10 +6,11 @@ import { cn } from "cn";
 import type { SearchResult, Segment } from "@/app/lib/memoSearch";
 
 // 当たったところに色を付けて表示する
+// 色は蛍光ペンの黄色（アプリの色（ティール）と背景に近い色だと、当たったところが見分けにくいため）
 const Highlighted = ({ segments }: { segments: Segment[] }) =>
 	segments.map((segment, index) =>
 		segment.hit ? (
-			<mark key={index} className="rounded-sm bg-primary/20 px-px text-inherit">
+			<mark key={index} className="rounded-sm bg-yellow-200 px-px font-medium text-foreground">
 				{segment.text}
 			</mark>
 		) : (
