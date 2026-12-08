@@ -18,9 +18,9 @@
   - 開発の環境：Prisma への移行、zod と OpenAPI、テスト（vitest・supertest・Playwright）、CI、Claude Code のスキル
 
 ### 提出物
-- 各画面の仕様書（形式は自由）→ `docs/screens/` に置く
+- 各画面の仕様書（形式は自由）→ `docs/screens/` に置く。一般的な画面仕様書の形（番号付きの画面イメージ → 画面項目（No.・I/O・必須・文字数）→ イベント）にそろえ、画面イメージは `cd e2e && npm run screenshots` で撮る（`docs/screens/images/`）
 - GitHub リポジトリ（このフォーク。**公開リポジトリ**）
-- その他、開発に必要だと思うもの → README（概要・機能・動かし方・課題の構成との対応）、`docs/architecture.md`（構成図）、`docs/er.md`（ER 図）、`docs/api/openapi.json`（API 仕様）、`docs/testing.md`（テスト方針）、`docs/decisions.md`（技術選定の理由）、`docs/improvements.md`（改善点）。図は Mermaid で書く（GitHub がそのまま図にする）。機能を足したら README の機能の表と、ER 図・改善点も直す
+- その他、開発に必要だと思うもの → README（概要・機能・動かし方・課題の構成との対応）、`docs/basic-design.md`（基本設計書。全体の一覧と要点。機能・画面・API を足したら一覧も直す）、`docs/architecture.md`（構成図）、`docs/er.md`（ER 図・テーブル定義。`schema.prisma` から `npm run docs:er` で作る。手で直さない）、`docs/api/openapi.json`（API 仕様）、`docs/test-design.md`（テスト設計書。機能ごとの観点と、どのテストで確かめるか。テストを足したら観点表も直す）、`docs/test-cases.md`（テストケースの一覧。`npm run pdf` がテストのコードから作る。手で直さない）、`docs/testing.md`（テスト方針）、`docs/decisions.md`（技術選定の理由）、`docs/improvements.md`（現行からのブラッシュアップ案）。納品物として、これらを PDF にしたものを `deliverables/` に置く（`cd e2e && npm run pdf`。元の Markdown は残す。ドキュメントを直したら作り直してコミットする）。図は Mermaid で書く（GitHub がそのまま図にする）。機能を足したら README の機能の表と、ER 図・改善点も直す
 
 ### 発表
 最終日に、アプリを動かしながら説明する。難しかったところ・工夫したところも話す。
@@ -39,7 +39,7 @@ docs/api/   openapi.json（zod から生成した API 仕様。コミットす�
 e2e/        E2E テスト（Playwright 1.65.2。frontend・backend とは別の package.json。ホストで実行し、Docker で動かしているアプリにつなぐ）
 ```
 
-- API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（git には入れない。表示に使う Redoc の本体も HTML に埋め込む（`--inlineBundle`）ので、ネットにつながっていなくても開ける）
+- API ドキュメント：Swagger UI は http://localhost:3001/api-docs 、JSON は http://localhost:3001/openapi.json 。静的な HTML は `cd backend && npm run docs:api` で `docs/api/index.html` に作る（コミットする。API の入出力を変えて `npm run openapi` したら、これも作り直す。表示に使う Redoc の本体も HTML に埋め込む（`--inlineBundle`）ので、ネットにつながっていなくても開ける）
 
 ### バックエンドの層（この順で処理が流れる）
 | 層 | 場所 | 役割 |
@@ -111,14 +111,14 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
   - 層ごと（ルーター・サービス）にモックで確かめるテストは書かない（層が薄く、モックの動きを確かめるだけになるため）
   - **例外**：他人のメモを読み書き・削除できないこと（セキュリティのルール）は CI でも守りたいので、`ArticleService` と `SectionService`（セクションを消すと中のメモも消えるため）、`UserService` のパスワードの変更（今のパスワードを確かめること）だけは Prisma をモックにした単体テストを書く（`ArticleService.test.ts`・`SectionService.test.ts`・`UserService.test.ts`）。条件に `authorId`（トークンのユーザー）が入っているか、自分のメモでなければ `update` / `delete` を呼ばないかを確かめる。同じ理由で、`ImageService`（他人の画像を読めないこと・画像の種類の確かめ・使われていない画像の掃除。Prisma と置き場所をモック）と `YoutubeService`（決まった 2 か所にしか取りに行かないこと＝SSRF を防ぐ。`fetch` をモック）も単体テストを書く
 - テストは `src/**/*.test.ts`（対象の隣に置く）、テスト用の部品は `src/test/`。DB も `.env` も使わない（必要な環境変数は `vitest.config.ts` でテスト用の値を入れる）。`npm run build` の `dist/` には出さない（`tsconfig.build.json`）
-- E2E：`docker compose up` でアプリを起動してから、`cd e2e && npm install && npm run install:browser`（初めてだけ）→ `npm test`（`npm run report` で結果を HTML で開く。`playwright-report/`・`test-results/` は git に入れない）
+- E2E：`docker compose up` でアプリを起動してから、`cd e2e && npm install && npm run install:browser`（初めてだけ）→ `npm test`（`npm run report` で結果を HTML で開く。`playwright-report/`・`test-results/` は git に入れない）。画面仕様書の画面イメージは `npm run screenshots`（`e2e/screenshots/`。テストとは別の設定 `playwright.screenshots.config.ts`）
 - frontend のチェック：`cd frontend` で `npm run lint`、`npm run typecheck`、`npm run build`（`next build` は dev サーバーと同じ `.next` を上書きするので、Docker で動かしている最中に実行しない。CI では型チェックを `next build` の中で行う）
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
-- API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
+- API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run docs:api`（`docs/api/openapi.json` と HTML の `docs/api/index.html` を更新し、HTML を納品物の `deliverables/html/` にもコピーする）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
 - フロントで API の型が要るときは、`src/app/types/api.d.ts` の `components["schemas"]["名前"]` を使う（手で型を書かない）
 - テストユーザー：`sample@test.com` / `password`。他人のメモを触れないことの確認用に `other@test.com` / `password`（メモが 1 件ある）。sample には見本のメモ（`prisma/demoMemos.ts`。セクション 3 つ・入れ子・いろいろなブロック・ページへのリンクで 21 件）を入れる。sample にメモもセクションも 1 件もないとき（新しい DB）だけ入れ、一度入れたあとは起動のたびに戻さない。入れ直したいときは DB を初期化する
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（起動時にマイグレーションと seed が流れる）
-- スキーマを変えたとき：`cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
+- スキーマを変えたとき：テーブル・列の説明は `schema.prisma` の `///` コメントに書き、`cd backend && npm run docs:er` で `docs/er.md` を作り直してコミットする（CI が一致を確かめる。起動の `prisma generate` は `--generator client` だけを動かすので、Docker に `prisma-markdown` が入っていなくても止まらない）。マイグレーションは `cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
 - Prisma は 7.10.1 に固定（npm の `latest` タグが 8 系の RC 版を指しているので、`@latest` で入れない）
 - 画像の置き場所のボリューム（`mavs-task-uploads`）を足したので、取り込んだあとは一度 `docker compose up --build` で起動する（ボリュームと、node ユーザーが書けるフォルダが作られる）
 - frontend と backend はボリュームマウントされていて、変更はホットリロードされる（Windows でも動くよう、どちらも `CHOKIDAR_USEPOLLING=true` でポーリング。frontend は Next.js が Watchpack で監視するので `WATCHPACK_POLLING=true` も必要で、ないと新しく足したページが 404 になる）
@@ -205,3 +205,4 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - 2026-12-08（続き 2）：ドキュメント全体を今のコードに合わせて直した（`docs/maintenance`。画面の仕様書の文言・API の一覧、構成図に 413・502 と画像の受け取り、ER 図、テスト方針の例外、技術選定に複合の外部キーの節、スキル）。別の PC・別の GitHub アカウントでも起動まで進められるよう、clone を HTTPS に（動かすだけならアカウント不要、push は Collaborators への招待が要る）、`mise trust` を足し、AI への作業の決まりを CLAUDE.md に書いた。次は発表の準備
 - 2026-12-08（続き 3）：課題の要件を、API・画面・E2E・DB で確かめ直した（すべて満たしている。設定は課題の任意要件ではなく「その他」なので、README・要件の一覧を直した。PR #39）。E2E の検索のテストが 1 回落ちたのは、ほかのプロジェクトのコンテナで Docker が混み、開発用のサーバーの返事が 20〜30 秒かかったため（くり返すと通る）。seed で sample に見本のメモ（セクション 3 つ・21 件。`prisma/demoMemos.ts`）を入れるようにした（`feat/demo-seed`。新しい DB のときだけ入る）。README を見直し（初めての起動の時間、DB の初期化で消えるもの、課題の構成との対応）、発表の準備を `docs/presentation.md` にまとめた（デモの順番・話すこと・聞かれそうなこと・困ったとき）。**発表の PC では**：HTTPS で clone → `/setup-dev-env` で起動 → コミットするなら SSH キーを作って登録 → 使っていない Docker のコンテナを止める → `docs/presentation.md` の「始める前のチェック」
 - 2026-12-08（続き 4）：検索で、カタカナ・ひらがなを区別しないようにした（`feat/kana-search`。`lib/memoSearch.ts` の文字をそろえる処理に、カタカナ → ひらがなを足した。半角の濁点・半濁点は前の文字と一緒にそろえる）。E2E は 14 件。検索を DB で行う案は、一覧をページに分けていない（全メモを画面が持っている）ので見送った
+- 2026-12-08（続き 5）：画面仕様書を、一般的な画面仕様書の形にそろえた（`docs/screen-spec-format`）：4 画面とも、画面 ID・番号付きの画面イメージ（Playwright で撮り、部品に番号の丸を重ねる。`e2e` の `npm run screenshots`）・画面項目（No.・I/O・必須・最小・最大・初期値）・イベント（処理とメッセージ）の順。README の「画面の流れ」は「画面遷移図」と呼び、仕様書の見方（I/O の意味）を足した。ER 図とテーブル定義を `schema.prisma` から作るようにした（`prisma-markdown` 4.0.1。テレメトリーなし。テーブル・列の説明は `///` コメントへ移し、`npm run docs:er` で `docs/er.md` に書き出す。CI で一致を確認）。全体を見渡す基本設計書 `docs/basic-design.md` を足した（機能 ID・画面 ID・API の一覧・非機能。細かいところは各ドキュメントへのリンク）。納品物のフォルダ `deliverables/` に、各ドキュメントの PDF（9 本）を置いた（`e2e` の `npm run pdf`。marked・mermaid・github-markdown-css を e2e に入れ、Playwright のブラウザで印刷。API 仕様は openapi.json から表を作る）。API 仕様の HTML（`docs/api/index.html`。Redoc）もコミットするようにし、納品物にも入れた（PDF とは別に `deliverables/html/`）。納品物のテスト方針をテスト設計書（`docs/test-design.md`＋テストのコードから作る `docs/test-cases.md`）に入れ替え、改善点は「現行からのブラッシュアップ案」と名前を変えた。テストの名前で `$label` のあとに日本語が続くと変数名の一部になって「undefined」と出ていたので、「」で区切った
