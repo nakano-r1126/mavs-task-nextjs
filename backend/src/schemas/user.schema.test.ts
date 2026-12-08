@@ -34,8 +34,13 @@ describe('ユーザー登録の入力のバリデーション（CreateUserBody�
   });
 
   describe('メールアドレス', () => {
-    it.each([['new'], ['new@'], ['']])('"%s" ならエラー', (email) => {
+    it.each([['new'], ['new@']])('"%s" ならエラー', (email) => {
       expect(messageOf({ ...valid, email })).toBe('メールアドレスの形式が正しくありません');
+    });
+
+    it('空・送られていないときは「入力してください」', () => {
+      expect(messageOf({ ...valid, email: '' })).toBe('メールアドレスを入力してください');
+      expect(messageOf({ name: valid.name, password: valid.password })).toBe('メールアドレスを入力してください');
     });
 
     it('255 文字を超えたらエラー', () => {

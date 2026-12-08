@@ -14,7 +14,7 @@ export const nameRules = {
 };
 
 export const emailRules = {
-	required: "メールアドレスの形式が正しくありません",
+	required: "メールアドレスを入力してください",
 	pattern: {
 		value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
 		message: "メールアドレスの形式が正しくありません",

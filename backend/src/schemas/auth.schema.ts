@@ -1,10 +1,10 @@
 import { z } from '../openapi/zod.js';
-import { User } from './user.schema.js';
+import { User, emailError } from './user.schema.js';
 
 // POST /auth/signin の入力
 export const SigninBody = z
   .object({
-    email: z.email('メールアドレスの形式が正しくありません').openapi({ example: 'sample@test.com' }),
+    email: z.email({ error: emailError }).openapi({ example: 'sample@test.com' }),
     password: z.string('パスワードを入力してください').min(1, 'パスワードを入力してください').openapi({ example: 'password' }),
   })
   .openapi('SigninBody');
