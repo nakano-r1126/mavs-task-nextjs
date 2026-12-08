@@ -175,7 +175,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 		focusRef.current = () => editor.focus();
 	}, [editor, focusRef]);
 
-	// 本文の下の空いているところ（画面の下まで）をクリックしたら、最後のブロックの末尾にカーソルを置く（Notion と同じ）
+	// 本文の下の空いているところ（画面の下まで）をクリックしたら、最後のブロックの末尾にカーソルを置く
 	const focusEnd = (event: MouseEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
 		event.preventDefault();
@@ -203,7 +203,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 			onItemClick: () => editor.insertInlineContent([{ type: "pageLink", props: { memoId: memo.id } }, " "]),
 		}));
 
-	// 「/」のメニューの「ページへのリンク」：「@」のメニューを開く（Notion と同じく、どちらからでも入れられる）
+	// 「/」のメニューの「ページへのリンク」：「@」のメニューを開く（どちらからでも入れられる）
 	const pageLinkSlashItem: DefaultReactSuggestionItem = {
 		title: "ページへのリンク",
 		subtext: "ほかのメモへのリンクを入れる",
