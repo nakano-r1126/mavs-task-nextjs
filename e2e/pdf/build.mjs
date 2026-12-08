@@ -42,14 +42,16 @@ const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").repla
 
 // ---- テストケースの一覧を作る ----
 const kindOf = (file) => (file.startsWith("routes/") || file === "app.test.ts" ? "API" : "単体");
+// Windows の npx は npx.cmd で、シェルを通さないと起動できない（Mac・Linux はそのまま）
+const shell = process.platform === "win32";
 const testCasesMarkdown = async () => {
 	const resultFile = join(work, "vitest.json");
-	execFileSync("npx", ["vitest", "run", "--reporter=json", `--outputFile=${resultFile}`], { cwd: join(root, "backend"), stdio: "ignore" });
+	execFileSync("npx", ["vitest", "run", "--reporter=json", `--outputFile=${resultFile}`], { cwd: join(root, "backend"), stdio: "ignore", shell });
 	const vitest = JSON.parse(await readFile(resultFile, "utf8"));
 	const backend = vitest.testResults
 		.map((result) => ({ file: result.name.split("/backend/src/")[1], cases: result.assertionResults.map((test) => [...test.ancestorTitles, test.title].join(" › ")) }))
 		.sort((a, b) => kindOf(a.file).localeCompare(kindOf(b.file)) || a.file.localeCompare(b.file));
-	const list = JSON.parse(execFileSync("npx", ["playwright", "test", "--list", "--reporter=json"], { cwd: join(root, "e2e"), encoding: "utf8" }));
+	const list = JSON.parse(execFileSync("npx", ["playwright", "test", "--list", "--reporter=json"], { cwd: join(root, "e2e"), encoding: "utf8", shell }));
 	const e2e = [];
 	const walk = (suite, titles, file) => {
 		for (const child of suite.suites ?? []) walk(child, [...titles, child.title], file);
