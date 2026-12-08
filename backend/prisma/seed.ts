@@ -1,6 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import AuthService from '../src/services/auth/AuthService.js';
+import { createDemoMemos } from './demoMemos.js';
 
 // 初期データ（テストユーザー）を入れる。何度実行しても同じ状態になるよう upsert で書く
 const connectionString = process.env.DATABASE_URL;
@@ -37,6 +38,17 @@ const main = async () => {
       data: { title: 'other のメモ', content: 'sample からは見えないはずのメモ', authorId: other.id },
     });
     console.log('seed: other@test.com のメモを 1 件用意しました');
+  }
+
+  // sample に見本のメモを入れる（発表・お試し用）。メモもセクションも 1 件もないときだけ
+  // （一度入れたあとは、消したり書き換えたりしても、起動のたびに戻さない）
+  const sample = await prisma.user.findUniqueOrThrow({ where: { email: 'sample@test.com' } });
+  const sampleHasData =
+    (await prisma.article.count({ where: { authorId: sample.id } })) > 0 ||
+    (await prisma.section.count({ where: { authorId: sample.id } })) > 0;
+  if (!sampleHasData) {
+    const count = await createDemoMemos(prisma, sample.id);
+    console.log(`seed: sample@test.com に見本のメモを ${count} 件用意しました`);
   }
 };
 

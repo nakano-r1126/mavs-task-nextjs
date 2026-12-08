@@ -117,10 +117,10 @@ erDiagram
 
 ## テストデータ（`backend/prisma/seed.ts`）
 
-起動のたびに投入する（何度実行しても同じ状態になるよう upsert）。
+起動のたびに投入する（何度実行しても同じ状態になるよう upsert）。sample の見本のメモ（`prisma/demoMemos.ts`）は、sample にメモもセクションも 1 件もないとき（新しい DB）だけ入れる。デモで消したり書き換えたりしても、起動のたびに戻さない
 
 | メールアドレス | パスワード | 用途 |
 |---|---|---|
-| sample@test.com | password | 普段の確認用 |
+| sample@test.com | password | 普段の確認用。見本のメモ（セクション 3 つ・入れ子・いろいろなブロック・ページへのリンク）が 21 件入っている |
 | other@test.com | password | 他人のメモに触れないことの確認用（メモが 1 件ある） |
 

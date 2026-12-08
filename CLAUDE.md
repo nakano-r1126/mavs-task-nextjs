@@ -116,7 +116,7 @@ cd .. && docker compose up --build  # 全サービス起動（Docker Desktop を
 - CI：`.github/workflows/ci.yml`。PR と main への push で、上のチェックを GitHub Actions が自動で実行する。PR を出す前に、ローカルでも同じチェックを通しておく
 - API の入出力（`schemas/`）や `route()` を変えたら：`cd backend && npm run openapi`（`docs/api/openapi.json` を更新）→ `cd ../frontend && npm run api:types`（フロントの型 `src/app/types/api.d.ts` を更新）。どちらもコミットする。CI は、この 2 つがコードと一致しているかを確認する
 - フロントで API の型が要るときは、`src/app/types/api.d.ts` の `components["schemas"]["名前"]` を使う（手で型を書かない）
-- テストユーザー：`sample@test.com` / `password`。他人のメモを触れないことの確認用に `other@test.com` / `password`（メモが 1 件ある）
+- テストユーザー：`sample@test.com` / `password`。他人のメモを触れないことの確認用に `other@test.com` / `password`（メモが 1 件ある）。sample には見本のメモ（`prisma/demoMemos.ts`。セクション 3 つ・入れ子・いろいろなブロック・ページへのリンクで 21 件）を入れる。sample にメモもセクションも 1 件もないとき（新しい DB）だけ入れ、一度入れたあとは起動のたびに戻さない。入れ直したいときは DB を初期化する
 - DB を初期化し直すとき：`docker compose down -v` のあと `docker compose up --build`（起動時にマイグレーションと seed が流れる）
 - スキーマを変えたとき：`cd backend && npm run db:migrate -- --name <変更内容>`（ホストから実行。`backend/.env` の `DATABASE_URL` で localhost の DB につなぐ）
 - Prisma は 7.10.1 に固定（npm の `latest` タグが 8 系の RC 版を指しているので、`@latest` で入れない）
