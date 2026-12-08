@@ -37,7 +37,7 @@ flowchart TB
 
 `UserService` のパスワードの変更も、同じ理由で対象にした（今のパスワードを確かめずに変えられると、ログインしたままの画面から、ほかの人がアカウントを乗っ取れてしまう）。
 
-## テストの一覧（計 288 件）
+## テストの一覧（計 292 件）
 
 | ファイル | 種類 | 件数 | 主な内容 |
 |---|---|---|---|
@@ -50,8 +50,8 @@ flowchart TB
 | `services/sections/SectionService.test.ts` | 単体（例外） | 15 | 他人のセクションに触れない・並べ替えの 409 |
 | `services/users/UserService.test.ts` | 単体（例外） | 3 | 今のパスワードが正しいときだけパスワードを変え、ハッシュで保存する |
 | `services/youtube/YoutubeService.test.ts` | 単体（例外） | 19 | 取りに行く先が決まった 2 か所だけ・転送をたどらない、ID の形が違えば取りに行かない、大きすぎる・形が違う・JPEG でない返事、覚えておく |
-| `services/images/ImageService.test.ts` | 単体（例外） | 16 | 他人の画像を見られない、中身の先頭のバイトで種類を決める（SVG・HTML は受け付けない）、空・5MB 超は 400、DB に入れられなければ置いたファイルを消す |
-| `storage/imageStorage.test.ts` | 単体 | 7 | 置く・読む・消す、上書きしない、UUID でないキー（`../` など）は読み書きの前に断る |
+| `services/images/ImageService.test.ts` | 単体（例外） | 19 | 他人の画像を見られない、中身の先頭のバイトで種類を決める（SVG・HTML は受け付けない）、空・5MB 超は 400、DB に入れられなければ置いたファイルを消す、使われていない古い画像と DB に行がないファイルだけを掃除する |
+| `storage/imageStorage.test.ts` | 単体 | 8 | 置く・読む・消す、一覧（UUID の名前のファイルだけ）、上書きしない、UUID でないキー（`../` など）は読み書きの前に断る |
 | `app.test.ts` | API | 4 | CORS（許可したオリジンだけ）、どのルートにも合わなければ 404 |
 | `routes/auth/auth.router.test.ts` | API | 6 | サインイン（Cookie で返し、本文にトークンを入れない・401・400）、サインアウト |
 | `routes/users/users.router.test.ts` | API | 15 | ユーザー登録（201・Cookie・409）、`GET /users/me`、名前・パスワードの変更（トークンのユーザーだけ・メールアドレスは受け取らない・400） |

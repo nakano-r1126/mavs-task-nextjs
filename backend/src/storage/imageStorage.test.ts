@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -24,6 +24,16 @@ describe('フォルダに置く保存先', () => {
     expect(await storage.read(key)).toEqual(Buffer.from('abc'));
     await storage.remove(key);
     expect(await storage.read(key)).toBeUndefined();
+  });
+
+  it('一覧は UUID の名前のファイルだけ（ほかのファイルには触らない）。フォルダがまだなければ空', async () => {
+    expect(await createLocalImageStorage(path.join(dir, 'まだない')).list()).toEqual([]);
+
+    const storage = createLocalImageStorage(dir);
+    await storage.save(key, Buffer.from('abc'));
+    await writeFile(path.join(dir, '.DS_Store'), '');
+
+    expect(await storage.list()).toEqual([key]);
   });
 
   it('同じキーには上書きしない', async () => {

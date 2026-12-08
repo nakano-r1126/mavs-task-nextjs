@@ -97,7 +97,7 @@ model Image {
   size      Int
   authorId  Int      @map("author_id")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
-  // ユーザーを消すと、そのユーザーの画像の情報も消える（ファイルの掃除は改善点）
+  // ユーザーを消すと、そのユーザーの画像の情報も消える（ファイルは、起動のたびの掃除で消える。ImageService の cleanupUnused）
   author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([authorId])

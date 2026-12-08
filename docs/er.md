@@ -119,7 +119,7 @@ erDiagram
 | id | uuid | 主キー。サーバーが作る（推測されにくい）。置き場所のファイルの名前にも使う |
 | mime_type | varchar(50) | 中身の先頭のバイトから決めた種類（`image/png`・`image/jpeg`・`image/gif`・`image/webp`）。送られてきた種類は使わない |
 | size | int | 大きさ（バイト）。5MB まで |
-| author_id | int | 上げたユーザー。→ `users.id`、ON DELETE CASCADE（ユーザーを消すと情報も消える。ファイルの掃除は改善点） |
+| author_id | int | 上げたユーザー。→ `users.id`、ON DELETE CASCADE（ユーザーを消すと情報も消える。ファイルは、起動のたびの掃除で消える） |
 | created_at | timestamp | 上げた日時 |
 
 インデックス：`(author_id)`。

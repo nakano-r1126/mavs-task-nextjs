@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import uploadConfig from '../config/upload-config.js';
 
@@ -12,6 +12,8 @@ export type ImageStorage = {
   // ないときは undefined
   read: (key: string) => Promise<Buffer | undefined>;
   remove: (key: string) => Promise<void>;
+  // 置いてある画像のキーの一覧（掃除で、DB に行がないファイルを探すため）
+  list: () => Promise<string[]>;
 };
 
 // キーは、サーバーが作った UUID だけ。ほかの形（../ など）は、フォルダの外を指せないよう、読み書きの前に断る
@@ -46,6 +48,15 @@ export const createLocalImageStorage = (dir = uploadConfig.dir): ImageStorage =>
     },
     remove: async (key) => {
       await rm(pathOf(key), { force: true });
+    },
+    // UUID の名前のファイルだけを返す（.DS_Store など、ほかのファイルには触らない）。フォルダがまだなければ空
+    list: async () => {
+      try {
+        return (await readdir(dir)).filter((name) => KEY.test(name));
+      } catch (error) {
+        if (isNotFound(error)) return [];
+        throw error;
+      }
     },
   };
 };
