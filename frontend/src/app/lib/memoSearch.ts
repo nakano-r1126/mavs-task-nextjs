@@ -20,19 +20,26 @@ export type SearchResult = {
 	count: number;
 };
 
+// カタカナをひらがなにする（ァ〜ヶ。文字の番号が 0x60 ずつずれて並んでいるので、引くだけで対応するひらがなになる）
+// 長音の「ー」や、対応するひらがなのない「ヷ」などはそのまま
+const toHiragana = (text: string) =>
+	text.replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
+
 /**
- * 比べるための形にそろえる（全角・半角、大文字・小文字を区別しない）
+ * 比べるための形にそろえる（全角・半角、大文字・小文字、カタカナ・ひらがなを区別しない）
+ * 半角のカタカナは、NFKC で全角のカタカナになってから、ひらがなになる
  * 1 文字ずつそろえ、そろえたあとの位置から元の位置へ戻れる表（map）も作る（当たったところに、元の文字のまま色を付けるため）
+ * 半角の濁点・半濁点（ﾞ ﾟ）は、前の文字と一緒にそろえる（「ﾃﾞ」を 1 文字ずつそろえると「て」と濁点に分かれ、「で」と一致しないため）
  */
 const fold = (text: string) => {
 	let folded = "";
 	const map: number[] = [];
 	let index = 0;
-	for (const char of text) {
-		const normalized = char.normalize("NFKC").toLowerCase();
+	for (const unit of text.match(/[\s\S][ﾞﾟ]?/gu) ?? []) {
+		const normalized = toHiragana(unit.normalize("NFKC").toLowerCase());
 		for (let i = 0; i < normalized.length; i++) map.push(index);
 		folded += normalized;
-		index += char.length;
+		index += unit.length;
 	}
 	map.push(index);
 	return { folded, map };

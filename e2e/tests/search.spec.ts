@@ -62,4 +62,27 @@ test.describe("検索", () => {
 			await expect(page.getByText("見つかりませんでした")).toBeVisible();
 		}
 	});
+
+	test("カタカナとひらがなを区別せずに探せる。当たったところは元の文字のまま色が付く", async ({ page }) => {
+		await post(page.request, "/articles", { title: "コーヒー豆", content: blocks("ﾏﾝﾃﾞﾘﾝを買う") });
+		await page.goto("/memos");
+		const box = page.getByRole("searchbox", { name: "メモを検索" });
+		const results = page.getByRole("list", { name: "検索の結果" }).getByRole("link");
+
+		// ひらがなで、カタカナのタイトルに当たる
+		await box.fill("こーひー");
+		await expect(results).toHaveCount(1);
+		await expect(results.first().locator("mark")).toHaveText("コーヒー");
+
+		// ひらがなで、半角のカタカナの本文に当たる
+		await box.fill("まんでりん");
+		await expect(results).toHaveCount(1);
+		await expect(results.first().locator("mark")).toHaveText("ﾏﾝﾃﾞﾘﾝ");
+
+		// 空白（全角でも）で区切ると、すべての言葉を含むメモだけが出る
+		await box.fill("こーひー　まんでりん");
+		await expect(results).toHaveCount(1);
+		await box.fill("こーひー 予算");
+		await expect(page.getByText("見つかりませんでした")).toBeVisible();
+	});
 });
