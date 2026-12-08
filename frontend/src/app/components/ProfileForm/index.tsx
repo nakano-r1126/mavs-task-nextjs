@@ -34,7 +34,7 @@ export default function ProfileForm({ user }: { user: User }) {
 		setError("");
 		try {
 			const response = await api("/users/me", { method: "PUT", body: JSON.stringify({ name }) });
-			if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
+			if (response.status === 401) return; // ログイン情報は useApi が消し、サインイン画面へは useRequireLogin が移す
 			if (response.status === 400) {
 				const data: ApiError = await response.json();
 				for (const issue of data.issues ?? []) {

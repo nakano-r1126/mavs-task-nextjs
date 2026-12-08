@@ -7,6 +7,6 @@ export default async function Signin({
 	searchParams: Promise<{ expired?: string }>;
 }) {
 	const { expired } = await searchParams;
-	// 有効期限が切れてサインイン画面へ移動してきたときは /signin?expired=1 になる（useApi が付ける）
+	// 有効期限が切れてサインイン画面へ移動してきたときは /signin?expired=1 になる（useRequireLogin が付ける）
 	return <LoginForm expired={expired === "1"} />;
 }

@@ -228,7 +228,7 @@ export default function Sidebar() {
 		const removed = memos ? descendantIdsOf(memos, memo.id).add(memo.id) : new Set([memo.id]);
 		try {
 			const response = await api(`/articles/${memo.id}`, { method: "DELETE" });
-			if (response.status === 401) return; // サインイン画面への移動は useApi に任せる
+			if (response.status === 401) return; // ログイン情報は useApi が消し、サインイン画面へは useRequireLogin が移す
 			// 404 はすでに消えているので、成功と同じく一覧から消す
 			if (!response.ok && response.status !== 404) throw new Error();
 			removeMemo(memo.id);
