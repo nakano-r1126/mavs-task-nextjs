@@ -18,25 +18,30 @@ import {
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
-import { FileTextIcon, LinkIcon, PlayIcon } from "lucide-react";
+import { FileTextIcon, ImageIcon, LinkIcon, PlayIcon } from "lucide-react";
+import { toast } from "sonner";
 import { sectionIdsOf, useMemos } from "@/app/contexts/memos";
+import { useApi } from "@/app/hooks/useApi";
 import { titleOf } from "@/app/lib/format";
+import { isImageFile, uploadImage } from "@/app/lib/image";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
 import { youtubeVideoIdOf } from "@/app/lib/youtube";
 import PageLinkMenu, { type PageLinkItem } from "./PageLinkMenu";
 import { pageLinkSpec } from "./pageLink";
+import { imageBlockSpec } from "./imageBlock";
 import { youtubeBlockSpec } from "./youtubeBlock";
 
 /**
- * 使えるブロック。画像・動画・音声・ファイルだけを外す（アップロード先がなく、URL で貼ると外部のサイトから読み込むため）
+ * 使えるブロック。標準の画像・動画・音声・ファイルは外す（URL で外部のサイトから読み込めてしまうため）
  * 文字の飾り（太字・下線・文字の色・背景の色など）は、標準のものをすべて使う
  * 「/」のメニューと、ブロックの種類の切り替えは、ここにあるブロックの項目だけを自動で出す
  * 文の中には、標準の文字とリンクのほかに、ほかのメモへのリンク（pageLink）を入れられる
  * YouTube の動画だけは、カード（youtube）で入れられる（情報とサムネイルは backend が決まった場所から取る。再生は ▶ を押したときだけ）
+ * 画像は、自分で上げたものだけを入れられる（memoImage。本文には画像の ID だけを書き、表示は自分の API から読む）
  */
 const { audio, file, image, video, ...blockSpecs } = defaultBlockSpecs;
 const schema = BlockNoteSchema.create({
-	blockSpecs: { ...blockSpecs, youtube: youtubeBlockSpec() },
+	blockSpecs: { ...blockSpecs, youtube: youtubeBlockSpec(), memoImage: imageBlockSpec() },
 	inlineContentSpecs: { ...defaultInlineContentSpecs, pageLink: pageLinkSpec },
 });
 
@@ -102,6 +107,12 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 	// 開いたときの本文を入れてエディターを作る（メモを切り替えると、親が key を変えてこの部品ごと作り直す）
 	// あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため、作る時点で入れる。変換は最初の 1 回だけでよいので、useState の初期化関数で行う
 	const [initialContent] = useState(() => toBlocks(content));
+	const api = useApi();
+	// 貼り付けの処理（エディターを作るときに一度だけ渡す）から、最新の api を使うため
+	const apiRef = useRef(api);
+	useEffect(() => {
+		apiRef.current = api;
+	});
 	// メニューなどの表示は日本語にする
 	const editor = useCreateBlockNote({
 		schema,
@@ -110,6 +121,12 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 		// 何も書いていない行に、YouTube の動画の URL だけを貼ったら、動画のカードにする
 		// 文の途中に貼ったときや、ほかの URL・文章は、これまでどおり（ふつうのリンク・文字）
 		pasteHandler: ({ event, editor, defaultPasteHandler }) => {
+			// 画像（スクリーンショットなど）だけを貼ったら、上げて画像のブロックにする（文字も一緒にあるときは、これまでどおり）
+			const images = [...(event.clipboardData?.files ?? [])].filter(isImageFile);
+			if (images.length > 0 && (event.clipboardData?.getData("text/plain") ?? "").trim() === "") {
+				void pasteImages(editor, editor.getTextCursorPosition().block.id, images);
+				return true;
+			}
 			const videoId = youtubeVideoIdOf(event.clipboardData?.getData("text/plain") ?? "");
 			const block = editor.getTextCursorPosition().block;
 			const isEmptyLine = block.type === "paragraph" && Array.isArray(block.content) && block.content.length === 0;
@@ -121,6 +138,33 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 			return true;
 		},
 	});
+	/**
+	 * 貼った画像を順に上げ、貼った行（空の行ならその行を、文字のある行ならその下）に画像のブロックを入れる
+	 * 上げている間に貼った行が消えていたら、今のカーソルの行に入れる
+	 */
+	const pasteImages = async (target: typeof editor, blockId: string, files: File[]) => {
+		const loading = toast.loading("画像を上げています…");
+		const imageIds: string[] = [];
+		try {
+			for (const file of files) imageIds.push(await uploadImage(apiRef.current, file));
+		} catch (reason) {
+			toast.error(reason instanceof Error ? reason.message : "画像を上げられませんでした");
+		} finally {
+			toast.dismiss(loading);
+		}
+		if (imageIds.length === 0) return;
+
+		const block = target.getBlock(blockId) ?? target.getTextCursorPosition().block;
+		const blocks: MemoBlock[] = imageIds.map((imageId) => ({ type: "memoImage", props: { imageId } }));
+		const isEmptyLine = block.type === "paragraph" && Array.isArray(block.content) && block.content.length === 0;
+		const inserted = isEmptyLine
+			? target.replaceBlocks([block], blocks).insertedBlocks
+			: target.insertBlocks(blocks, block, "after");
+		// 画像の下に空の行を作り、続けて書けるようにする
+		const [next] = target.insertBlocks([{ type: "paragraph" }], inserted[inserted.length - 1], "after");
+		target.setTextCursorPosition(next, "start");
+	};
+
 	const { memos, sections } = useMemos();
 	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
 	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
@@ -183,6 +227,16 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 		onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "youtube" }),
 	};
 
+	// 「/」のメニューの「画像」：画像を選ぶ欄の付いたブロックを作る
+	const imageSlashItem: DefaultReactSuggestionItem = {
+		title: "画像",
+		subtext: "画像を上げて入れる（スクリーンショットを空の行に貼っても入る）",
+		aliases: ["image", "picture", "screenshot", "がぞう", "すくしょ"],
+		group: "その他",
+		icon: <ImageIcon className="size-4" />,
+		onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "memoImage" }),
+	};
+
 	return (
 		<div className="min-h-[50vh] flex-1 cursor-text pb-24" onMouseDown={focusEnd}>
 			<BlockNoteView
@@ -207,6 +261,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 								...getDefaultReactSlashMenuItems(editor).filter((item) => !hiddenSlashMenuItems.has(item.title)),
 								pageLinkSlashItem,
 								youtubeSlashItem,
+								imageSlashItem,
 							],
 							query,
 						)
