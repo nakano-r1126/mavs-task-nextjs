@@ -3,6 +3,9 @@ WORKDIR /usr/src/backend
 COPY --chown=node:node . .
 COPY --chown=node:node package.json package-lock.json ./
 RUN npm install --no-progress
+# 画像の置き場所（ボリューム）。API は node ユーザーで動くので、書き込めるようにしておく
+# （ボリュームを初めて作るときに、このフォルダの持ち主が引き継がれる）
+RUN mkdir -p /usr/src/uploads && chown node:node /usr/src/uploads
 
 EXPOSE 3001
 USER node

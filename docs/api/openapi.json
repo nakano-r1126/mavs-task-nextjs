@@ -21,6 +21,10 @@
       "description": "サインイン・サインアウト（トークンの Cookie の発行と削除）"
     },
     {
+      "name": "images",
+      "description": "本文に貼る画像（ログイン中のユーザーの画像だけを扱う）。情報は DB、中身は保存先（ローカルでは Docker のボリューム）に置く"
+    },
+    {
       "name": "sections",
       "description": "サイドバーのセクション（ログイン中のユーザーのものだけを扱う）。一番上の「メモ」はここには含まない"
     },
@@ -565,6 +569,37 @@
           "title",
           "author",
           "thumbnail"
+        ]
+      },
+      "UploadImageResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f2c9a1e-7b4d-4e8a-9c21-5d6f0b8e1a47"
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/gif",
+              "image/webp"
+            ],
+            "example": "image/png",
+            "description": "中身の先頭のバイトから決めた種類"
+          },
+          "size": {
+            "type": "integer",
+            "description": "大きさ（バイト）",
+            "example": 182000
+          }
+        },
+        "required": [
+          "id",
+          "mimeType",
+          "size"
         ]
       }
     },
@@ -2030,6 +2065,214 @@
           },
           "502": {
             "description": "外部のサービス（YouTube など）から情報を取れなかった",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/images": {
+      "post": {
+        "tags": [
+          "images"
+        ],
+        "summary": "画像を上げる",
+        "description": "画像のバイト列をそのまま本文で送る（multipart ではない）。種類は中身の先頭のバイトで確かめ、PNG・JPEG・GIF・WebP だけを受け付ける（SVG は受け付けない）。5MB まで。本文の JSON には、返した id だけを書く",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "requestBody": {
+          "description": "画像のバイト列",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/gif": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "上げた画像の情報",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadImageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "送ったデータが大きすぎる",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/images/{id}": {
+      "get": {
+        "tags": [
+          "images"
+        ],
+        "summary": "画像を取得する",
+        "description": "画像そのものを返す（画面の <img> から読む。Cookie はブラウザが付ける）。自分の画像だけ。他人の画像・ない画像は 404",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "3f2c9a1e-7b4d-4e8a-9c21-5d6f0b8e1a47"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "画像そのもの",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
             "content": {
               "application/json": {
                 "schema": {

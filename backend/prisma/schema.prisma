@@ -22,6 +22,7 @@ model User {
   updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
   articles  Article[]
   sections  Section[]
+  images    Image[]
 
   @@map("users")
 }
@@ -83,4 +84,22 @@ model Article {
   // 中のメモが親を (id, author_id) の組で指すための一意の制約
   @@unique([id, authorId])
   @@map("articles")
+}
+
+// 本文に貼った画像の情報。画像の中身（バイト列）は DB に入れず、保存先（ローカルでは Docker のボリューム、本番ならバケット）に置く
+// 画像はメモではなくユーザーにひもづける（本文の JSON に ID を書いて使う。別のメモにコピーしても同じ画像を見られる）
+model Image {
+  // 推測されにくい UUID。保存先のファイルの名前にもそのまま使う（ユーザーが付けた名前は使わない）
+  id        String   @id @default(uuid()) @db.Uuid
+  // 中身の先頭のバイトから決めた種類（image/png など）。送られてきた Content-Type は信じない
+  mimeType  String   @map("mime_type") @db.VarChar(50)
+  // 大きさ（バイト）
+  size      Int
+  authorId  Int      @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  // ユーザーを消すと、そのユーザーの画像の情報も消える（ファイルの掃除は改善点）
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([authorId])
+  @@map("images")
 }

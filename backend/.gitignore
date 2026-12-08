@@ -40,3 +40,6 @@ next-env.d.ts
 
 # Prisma が schema.prisma から生成するクライアント（npm install・npm run db:generate で作られる）
 /src/generated
+
+# 貼った画像（UPLOAD_DIR がないときの保存先）
+/uploads

@@ -34,6 +34,8 @@ services:
     volumes:
       - ./backend:/usr/src/backend
       - mavs-task-api-molules:/usr/src/backend/node_modules
+      # 本文に貼った画像の置き場所。ソースのフォルダ（./backend）の外に置き、git に混ざらないようにする
+      - mavs-task-uploads:/usr/src/uploads
     environment:
       # Windows ではファイル変更の通知がコンテナに届かないため、ポーリングで検知する（frontend と同じ）
       - CHOKIDAR_USEPOLLING=true
@@ -41,6 +43,8 @@ services:
       - DATABASE_URL=postgresql://root:root@postgres:5432/mavs-task-db
       # Prisma の「新しいバージョンがあります」表示を消す（latest タグが 8 系の RC を指していて紛らわしいため）
       - PRISMA_HIDE_UPDATE_MESSAGE=1
+      # 画像の置き場所（上のボリューム）
+      - UPLOAD_DIR=/usr/src/uploads
     # 起動のたびに、.env の用意（JWT_SECRET がなければ作る）→ Prisma クライアントの生成 → マイグレーションの適用
     # → テストユーザーの投入をしてから API を起動する
     command: sh -c "npm run env:setup && npm run db:setup && npm run dev"
@@ -86,3 +90,4 @@ services:
 volumes:
   mavs-task-front-molules:
   mavs-task-api-molules:
+  mavs-task-uploads:

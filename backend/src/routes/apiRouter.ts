@@ -1,6 +1,6 @@
 import express from 'express';
 import type { Request, RequestHandler, Router } from 'express';
-import type { ResponseConfig } from '@asteasolutions/zod-to-openapi';
+import type { ResponseConfig, ZodContentObject } from '@asteasolutions/zod-to-openapi';
 import { z } from '../openapi/zod.js';
 import { registry, securitySchemeName, tags, type ApiTag } from '../openapi/registry.js';
 import { ErrorResponse } from '../schemas/common.schema.js';
@@ -53,7 +53,19 @@ type RouteDefinition<S extends RequestSchemas, R extends z.ZodType> = {
   // auth: true のルートは authenticate が期限を延ばして発行し直すので、書かなくても 'set' になる
   // 実際の発行と削除は、ハンドラーが tokenCookie.set / clear で行う
   tokenCookie?: 'set' | 'clear';
+  // 本文を JSON ではなく、そのままのバイト列（Buffer）で受け取る（画像のアップロード）
+  // ここに書いた Content-Type のときだけ Buffer になる。request.body には z.instanceof(Buffer) を書く
+  rawBody?: { contentTypes: readonly string[]; maxBytes: number; description: string };
+  // JSON ではなく、ファイル（画像など）そのものを返す。ハンドラーは { contentType, data: Buffer } を返す
+  file?: { contentTypes: readonly string[]; description: string };
 };
+
+// file のルートで、ハンドラーが返すもの
+const FileResult = z.object({ contentType: z.string(), data: z.instanceof(Buffer) });
+
+// OpenAPI に載せる、バイト列（ファイル）の形
+const binaryContent = (contentTypes: readonly string[]): ZodContentObject =>
+  Object.fromEntries(contentTypes.map((type) => [type, { schema: { type: 'string', format: 'binary' } }]));
 
 // ドキュメントに載せる Set-Cookie ヘッダーの説明
 const setCookieDescriptions: Record<'set' | 'clear', string> = {
@@ -67,6 +79,7 @@ const errorDescriptions: Record<number, string> = {
   403: '許可されていない',
   404: '見つからない（他人のデータを含む）',
   409: 'すでに存在する',
+  413: '送ったデータが大きすぎる',
   500: 'サーバーのエラー',
   502: '外部のサービス（YouTube など）から情報を取れなかった',
 };
@@ -78,7 +91,7 @@ const errorDescriptions: Record<number, string> = {
  * - 例外は errorHandler ミドルウェアに渡す（ルーターに try/catch を書かなくてよい）
  */
 export const handle = <S extends RequestSchemas, R extends z.ZodType>(
-  definition: Pick<RouteDefinition<S, R>, 'request' | 'response' | 'status'>,
+  definition: Pick<RouteDefinition<S, R>, 'request' | 'response' | 'status' | 'file'>,
   handler: (input: ValidatedInput<S>, context: HandlerContext) => Promise<z.input<R>>
 ): RequestHandler => {
   const requestSchema = z.object(definition.request);
@@ -101,7 +114,20 @@ export const handle = <S extends RequestSchemas, R extends z.ZodType>(
           clear: () => clearTokenCookie(res),
         },
       });
-      res.status(definition.status ?? 200).json(definition.response.parse(result));
+      const body = definition.response.parse(result);
+      if (definition.file) {
+        const file = FileResult.parse(body);
+        res
+          .status(definition.status ?? 200)
+          // ログインした本人だけが見るものなので、共有のキャッシュ（プロキシなど）には置かせない
+          .set('Cache-Control', 'private, max-age=3600')
+          // 画面（:3000）の <img> から読めるようにする。helmet の初期値（同じオリジンだけ）を、同じサイトまで広げる
+          .set('Cross-Origin-Resource-Policy', 'same-site')
+          .type(file.contentType)
+          .send(file.data);
+        return;
+      }
+      res.status(definition.status ?? 200).json(body);
     } catch (error) {
       next(error);
     }
@@ -129,13 +155,14 @@ export const createApiRouter = (options: { basePath: string; tag: ApiTag }) => {
     // ドキュメントに載せるエラー
     const errorStatuses = new Set([...(definition.errors ?? []), 400, 500]);
     if (auth) errorStatuses.add(401);
+    if (definition.rawBody) errorStatuses.add(413);
     const responses: Record<string, ResponseConfig> = {
       [definition.status ?? 200]: {
-        description: definition.responseDescription ?? '成功',
+        description: definition.file?.description ?? definition.responseDescription ?? '成功',
         headers: tokenCookie
           ? { 'Set-Cookie': { description: setCookieDescriptions[tokenCookie], schema: { type: 'string' } } }
           : undefined,
-        content: { 'application/json': { schema: response } },
+        content: definition.file ? binaryContent(definition.file.contentTypes) : { 'application/json': { schema: response } },
       },
     };
     for (const status of [...errorStatuses].sort()) {
@@ -156,12 +183,20 @@ export const createApiRouter = (options: { basePath: string; tag: ApiTag }) => {
       request: {
         params: request.params,
         query: request.query,
-        body: request.body ? { content: { 'application/json': { schema: request.body } } } : undefined,
+        body: definition.rawBody
+          ? { description: definition.rawBody.description, content: binaryContent(definition.rawBody.contentTypes) }
+          : request.body
+            ? { content: { 'application/json': { schema: request.body } } }
+            : undefined,
       },
       responses,
     });
 
     const handlers: RequestHandler[] = auth ? [authenticate] : [];
+    // そのままのバイト列で受け取る本文は、認証のあとで読む（ログインしていない人の大きな本文を読まないように）
+    if (definition.rawBody) {
+      handlers.push(express.raw({ type: [...definition.rawBody.contentTypes], limit: definition.rawBody.maxBytes }));
+    }
     router[method](path, ...handlers, handle(definition, handler));
   };
 
