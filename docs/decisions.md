@@ -109,7 +109,7 @@ ORM を **Prisma 7** に移行する。テーブルの定義は `backend/prisma/
 | 案 | 良いところ | 選ばなかった理由 |
 |---|---|---|
 | `bcrypt`（ネイティブ版） | 速い | C++ のビルドが要り、Windows・Mac・Docker のどこでも動かすのに手間がかかる。`bcryptjs` は純粋な JavaScript で、依存もない |
-| Argon2（argon2id） | 今いちばん推奨されている（OWASP の第一候補） | ネイティブのモジュールが要る。bcrypt でも十分安全で、改善点として残す |
+| Argon2（argon2id） | 今いちばん推奨されている（OWASP の第一候補） | ネイティブのモジュールが要る。bcrypt でも十分安全。続けるなら、ハッシュを替えるより、パスワードを持たずに外部の認証サービスに任せる（[improvements.md](improvements.md)） |
 
 ---
 
