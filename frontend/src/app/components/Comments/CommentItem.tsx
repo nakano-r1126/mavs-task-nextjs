@@ -23,7 +23,7 @@ export default function CommentItem({ comment, onUpdate, onRemove }: Props) {
 	const edited = comment.updatedAt !== comment.createdAt;
 
 	return (
-		<article aria-label={`${comment.author.name} のコメント`} className="group flex gap-3">
+		<article aria-label={`${comment.author.name} のコメント`} className="group relative flex gap-3">
 			{/* ユーザー名の頭文字の丸（サイドバーのユーザーのメニューと同じ見た目） */}
 			<div
 				aria-hidden="true"
@@ -38,8 +38,9 @@ export default function CommentItem({ comment, onUpdate, onRemove }: Props) {
 						{formatDateTime(comment.createdAt)}
 						{edited && "（編集済み）"}
 					</time>
+					{/* 編集・削除は右上に重ねて出す（ふだんは場所を取らない。狭い吹き出しでも、名前と日時の幅を減らさないため） */}
 					{isMine && mode === "view" && (
-						<span className="ml-auto flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+						<span className="absolute top-0 right-0 flex gap-1 rounded-md bg-popover opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
 							<Button variant="ghost" size="xs" onClick={() => setMode("edit")}>
 								編集
 							</Button>

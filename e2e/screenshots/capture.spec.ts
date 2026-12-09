@@ -135,6 +135,72 @@ test("メモ（検索）", async ({ page }) => {
 	await page.screenshot({ path: out("memos-search") });
 });
 
+test("メモ（コメント）", async ({ page }) => {
+	// コメントは新しいユーザーで用意する（sample のデータを書き換えないため）
+	await signUpByApi(page.request, { ...newUser("コメント"), name: "テスト ユーザー" });
+	const threadId = crypto.randomUUID();
+	const text = (value: string, styles = {}) => ({ type: "text", text: value, styles });
+	const response = await page.request.post(`${apiUrl}/articles`, {
+		data: {
+			title: "12/8 定例",
+			content: [
+				{ type: "heading", props: { level: 2 }, content: [text("決まったこと")] },
+				{
+					type: "bulletListItem",
+					content: [text("一覧の画面は"), text("来週まで", { commentThread: threadId }), text("にレビューに出す")],
+				},
+				{ type: "bulletListItem", content: [text("検索は API ではなく画面で行う（件数が少ないため）")] },
+			],
+		},
+	});
+	const { id } = await response.json();
+	const comment = (body: string, commentThreadId: string | null = null) =>
+		page.request.post(`${apiUrl}/articles/${id}/comments`, { data: { body, threadId: commentThreadId } });
+	await comment("次の定例で、テストのデータの進み具合を確認する");
+	await comment("来週のいつまで？", threadId);
+	await comment("12/12（金）の夕方まで、で決まり", threadId);
+
+	// 印を押して吹き出しを開き、このメモへのコメントにマウスを乗せる（編集・削除のボタンが出る）
+	// 本文の下のコメント欄まで入るよう、ほかの画面より縦を長くする
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(`/memos/${id}`);
+	await page.locator("[data-thread-id]").click();
+	const popover = page.getByRole("dialog", { name: "選択箇所へのコメント" });
+	await expect(popover).toContainText("12/12（金）の夕方まで");
+	const memoComments = page.getByRole("region", { name: "このメモへのコメント" });
+	const memoComment = memoComments.getByRole("article").first();
+	await memoComment.hover();
+	await mark(page, [
+		[19, page.locator("[data-thread-id]")],
+		[20, popover.getByRole("article").first()],
+		[21, popover.getByLabel("返信する（⌘＋Enter で送信）")],
+		[22, popover.getByRole("button", { name: "返信" }), "right"],
+		[23, memoComments.getByRole("heading")],
+		[24, memoComment],
+		[25, memoComment.getByRole("button", { name: "編集" })],
+		[26, memoComments.getByLabel("このメモにコメントする（⌘＋Enter で送信）")],
+		[27, memoComments.getByRole("button", { name: "コメントする" }), "right"],
+	]);
+	await page.screenshot({ path: out("memos-comments") });
+
+	// 本文の文字を選ぶと出るツールバーの「コメント」
+	await page.reload();
+	// 行の頭の「検索」を選ぶ（ツールバーが左に出て、番号の丸が画面に入るように）
+	// 最後の行の終わりへ移ってから（最後の行なので、→ を多く押しても行の外へ出ない）、行の文字数だけ ← で戻す
+	const line = "検索は API ではなく画面で行う（件数が少ないため）";
+	await page.getByText(line).click();
+	for (let i = 0; i < line.length; i++) await page.keyboard.press("ArrowRight");
+	for (let i = 0; i < line.length; i++) await page.keyboard.press("ArrowLeft");
+	await page.keyboard.press("Shift+ArrowRight");
+	await page.keyboard.press("Shift+ArrowRight");
+	const commentButton = page.getByRole("button", { name: "コメント", exact: true });
+	await expect(commentButton).toBeVisible();
+	// ツールバーが出てくる動き（だんだん濃くなる）が終わってから撮る
+	await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+	await mark(page, [[28, commentButton, "right"]]);
+	await page.screenshot({ path: out("memos-comment-toolbar"), clip: { x: 0, y: 0, width: 1280, height: 420 } });
+});
+
 test("設定", async ({ page }) => {
 	await signUpByApi(page.request, { ...newUser("設定"), name: "テスト ユーザー" });
 	await page.goto("/settings");
