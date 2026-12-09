@@ -37,7 +37,7 @@
 | F-05 | 設定（ユーザー名・パスワードの変更） | 追加 | SCR-04 | `PUT /users/me`、`PUT /users/me/password` |
 | F-06 | ブロックのエディター・ページへのリンク | 追加 | SCR-03 | （F-03 と同じ。本文の JSON に入れる） |
 | F-07 | メモの中のメモ・移動 | 追加 | SCR-03 | `POST /articles`（`parentId`）、`PUT /articles/:id/move` |
-| F-08 | 並べ替え | 追加 | SCR-03 | `PUT /articles/order` |
+| F-08 | 並べ替え・ドラッグでの移動（階層・セクションをまたぐ。セクションの見出しも） | 追加 | SCR-03 | `PUT /articles/order`、`PUT /articles/:id/move`、`PUT /sections/order` |
 | F-09 | セクション | 追加 | SCR-03 | `/sections` の API |
 | F-10 | 検索 | 追加 | SCR-03 | （API を呼ばない。画面が持っている一覧から探す） |
 | F-11 | 画像 | 追加 | SCR-03 | `POST /images`、`GET /images/:id` |

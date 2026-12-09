@@ -2,7 +2,7 @@
 
 Next.js と Express.js で作った、ログイン機能付きのメモ帳アプリです。左のサイドバーでメモを選び、右でそのまま書けます。保存ボタンはなく、入力が止まると自動で保存します。
 
-- フロントエンド：Next.js 15・React 19（TypeScript）、Tailwind CSS v4・shadcn/ui、BlockNote（本文のエディター）、dnd-kit（並べ替え）
+- フロントエンド：Next.js 15・React 19（TypeScript）、Tailwind CSS v4・shadcn/ui、BlockNote（本文のエディター）、dnd-kit（ドラッグでの並べ替え・移動）
 - バックエンド：Express 4・Prisma 7（TypeScript）、zod（入出力の検証と API のドキュメント）、JWT（httpOnly の Cookie）
 - DB：PostgreSQL 12
 - 実行環境：Docker Compose、GitHub Actions（CI）
