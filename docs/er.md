@@ -27,7 +27,7 @@ erDiagram
 "articles" {
   Int id PK
   String(255) title
-  String content
+  Json content
   Int position
   Int parent_id FK "nullable"
   Int section_id FK "nullable"
@@ -89,7 +89,7 @@ Properties as follows:
 
 - `id`: 主キー（連番）
 - `title`: タイトル。空でもよい（「新しいメモ」を押した瞬間に作るため。画面では「無題」と出す）
-- `content`: 本文。BlockNote のブロックの JSON の文字列（前に保存したメモはマークダウンのことがあり、画面はどちらも読める）。画像のブロックは `images.id` を書いて画像を使う（外部キーではない）
+- `content`: 本文。BlockNote のブロックの配列（JSONB。DB が JSON として正しいかを確かめる）。前にマークダウンで保存したメモは、JSON の文字列（`"# 見出し…"`）で入っていて、画面はマークダウンとして読む。画像のブロックは `images.id` を書いて画像を使う（外部キーではない）
 - `position`: サイドバーの並び順。同じ親（一番上の階層なら、同じセクション）の中での順番で、小さいほど上。新しいメモは一番上（最小値 − 1）。ドラッグで並べ替えると 0, 1, 2… を振り直す
 - `parent_id`: 親のメモ（メモの中のメモ）。空なら一番上の階層。`(parent_id, author_id)` の組で → `articles(id, author_id)`（持ち主が同じメモの中にしか入れられない）、ON DELETE CASCADE（親を消すと中のメモも消える）
 - `section_id`: サイドバーのセクション。一番上の階層のメモにだけ入れ、中のメモはいつも空（親についていく）。空なら「メモ」。`(section_id, author_id)` の組で → `sections(id, author_id)`、ON DELETE CASCADE

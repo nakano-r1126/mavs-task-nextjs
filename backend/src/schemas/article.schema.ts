@@ -13,6 +13,28 @@ const ParentId = ArticleId.nullable().openapi({
   example: null,
 });
 
+// 本文のブロック（BlockNote のブロック）。種類（type）だけを確かめ、ほかの項目（props・content・children など）はそのまま通す
+// ブロックの細かい形を決めるのは画面のエディターなので、API は形を決めすぎない。looseObject にするのは、出力の parse で、知らない項目を落とさないため
+const ContentBlock = z
+  .looseObject({ type: z.string('ブロックの種類（type）は文字列で指定してください') })
+  .openapi('ContentBlock', {
+    description: '本文のブロック（BlockNote のブロック）。type のほかに props・content・children などを持つ',
+    example: { type: 'paragraph', content: [{ type: 'text', text: '牛乳を買う', styles: {} }] },
+  });
+
+// 本文：ブロックの配列。前にマークダウンで保存したメモだけは、マークダウンの文字列のまま返す（画面はマークダウンとして読む）
+export const ArticleContent = z
+  .union([z.array(ContentBlock), z.string()], '本文はブロックの配列で指定してください')
+  .openapi('ArticleContent', {
+    description:
+      '本文。画面のブロックのエディター（BlockNote）のブロックの配列。空のメモは []。' +
+      '前にマークダウンで保存したメモは、マークダウンの文字列（画面はマークダウンとして読む。API から文字列で書くこともできる）',
+    example: [
+      { type: 'heading', props: { level: 3 }, content: [{ type: 'text', text: '買い物', styles: {} }] },
+      { type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '牛乳', styles: {} }] },
+    ],
+  });
+
 // メモの基準のスキーマ。入力と出力は、ここから派生させる
 export const Article = z
   .object({
@@ -24,15 +46,8 @@ export const Article = z
       .trim()
       .max(255, 'タイトルは 255 文字以内で入力してください')
       .openapi({ example: '買い物リスト' }),
-    // 本文は空でもよい。中身（ブロックの JSON）の形は確かめない（形を決めるのは画面のエディターで、API は文字列として保存するだけにする）
-    content: z
-      .string('本文は文字列で入力してください')
-      .openapi({
-        description:
-          '本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。' +
-          'JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する',
-        example: '[{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]',
-      }),
+    // 本文は空（[]）でもよい。ブロックの配列か、前の形のマークダウンの文字列
+    content: ArticleContent,
     parentId: ParentId,
     sectionId: SectionId,
     createdAt: z.iso.datetime().openapi({ example: '2026-12-04T10:00:00.000Z' }),

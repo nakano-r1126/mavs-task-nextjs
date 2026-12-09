@@ -23,9 +23,9 @@ test("「/」→「画像」で上げた画像が本文に出て、開き直し�
 	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(300);
 	await expect(page.getByText("保存しました")).toBeVisible();
 
-	// 本文の JSON には ID（UUID）だけが入り、URL は入らない
+	// 本文の画像のブロックには ID（UUID）だけが入り、URL は入らない
 	const memo = await (await page.request.get(`${apiUrl}/articles/${id}`)).json();
-	const block = JSON.parse(memo.content).find((item: { type: string }) => item.type === "memoImage");
+	const block = memo.content.find((item: { type: string }) => item.type === "memoImage");
 	expect(Object.keys(block.props)).toEqual(["imageId"]);
 	expect(block.props.imageId).toMatch(/^[0-9a-f-]{36}$/);
 

@@ -1599,11 +1599,7 @@ export interface components {
             id: number;
             /** @example 買い物リスト */
             title: string;
-            /**
-             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
-             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
-             */
-            content: string;
+            content: components["schemas"]["ArticleContent"];
             /**
              * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
              * @example null
@@ -1625,14 +1621,60 @@ export interface components {
              */
             updatedAt: string;
         };
+        /**
+         * @description 本文。画面のブロックのエディター（BlockNote）のブロックの配列。空のメモは []。前にマークダウンで保存したメモは、マークダウンの文字列（画面はマークダウンとして読む。API から文字列で書くこともできる）
+         * @example [
+         *       {
+         *         "type": "heading",
+         *         "props": {
+         *           "level": 3
+         *         },
+         *         "content": [
+         *           {
+         *             "type": "text",
+         *             "text": "買い物",
+         *             "styles": {}
+         *           }
+         *         ]
+         *       },
+         *       {
+         *         "type": "checkListItem",
+         *         "props": {
+         *           "checked": false
+         *         },
+         *         "content": [
+         *           {
+         *             "type": "text",
+         *             "text": "牛乳",
+         *             "styles": {}
+         *           }
+         *         ]
+         *       }
+         *     ]
+         */
+        ArticleContent: components["schemas"]["ContentBlock"][] | string;
+        /**
+         * @description 本文のブロック（BlockNote のブロック）。type のほかに props・content・children などを持つ
+         * @example {
+         *       "type": "paragraph",
+         *       "content": [
+         *         {
+         *           "type": "text",
+         *           "text": "牛乳を買う",
+         *           "styles": {}
+         *         }
+         *       ]
+         *     }
+         */
+        ContentBlock: {
+            type: string;
+        } & {
+            [key: string]: unknown;
+        };
         CreateArticleBody: {
             /** @example 買い物リスト */
             title: string;
-            /**
-             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
-             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
-             */
-            content: string;
+            content: components["schemas"]["ArticleContent"];
             /**
              * @description 親のメモの ID（メモの中のメモにするとき）。null なら一番上の階層
              * @default null
@@ -1672,11 +1714,7 @@ export interface components {
         UpdateArticleBody: {
             /** @example 買い物リスト */
             title: string;
-            /**
-             * @description 本文。画面のブロックのエディター（BlockNote）のブロックを JSON にした文字列。API は中身を見ずにそのまま保存する。JSON でない文字列（前の保存の形のマークダウンや、普通の文章）も、画面はマークダウンとして読んで表示する
-             * @example [{"type":"heading","content":"買い物"},{"type":"checkListItem","content":"牛乳"}]
-             */
-            content: string;
+            content: components["schemas"]["ArticleContent"];
         };
         MoveArticleBody: {
             /**

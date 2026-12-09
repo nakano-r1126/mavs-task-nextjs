@@ -85,7 +85,7 @@ export const MemosProvider = ({ children }: { children: ReactNode }) => {
 			// タイトルは空で作る（押した瞬間に書き始められるように。画面では「無題」と表示する）
 			const response = await api("/articles", {
 				method: "POST",
-				body: JSON.stringify({ title: "", content: "", parentId, sectionId }),
+				body: JSON.stringify({ title: "", content: [], parentId, sectionId }),
 			});
 			if (!response.ok) return undefined;
 			const memo: Article = await response.json();

@@ -35,7 +35,11 @@ const main = async () => {
   const other = await prisma.user.findUniqueOrThrow({ where: { email: 'other@test.com' } });
   if ((await prisma.article.count({ where: { authorId: other.id } })) === 0) {
     await prisma.article.create({
-      data: { title: 'other のメモ', content: 'sample からは見えないはずのメモ', authorId: other.id },
+      data: {
+        title: 'other のメモ',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'sample からは見えないはずのメモ', styles: {} }] }],
+        authorId: other.id,
+      },
     });
     console.log('seed: other@test.com のメモを 1 件用意しました');
   }

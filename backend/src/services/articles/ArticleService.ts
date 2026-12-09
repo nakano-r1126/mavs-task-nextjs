@@ -1,11 +1,12 @@
 import prisma from '../../db/prisma.js';
 import type { Article, Prisma } from '../../generated/prisma/client.js';
-import type {
-  ArticleContentInput,
-  ArticleData,
-  ArticleInput,
-  MoveInput,
-  ReorderInput,
+import {
+  ArticleContent,
+  type ArticleContentInput,
+  type ArticleData,
+  type ArticleInput,
+  type MoveInput,
+  type ReorderInput,
 } from '../../schemas/article.schema.js';
 import {
   BadRequestException,
@@ -15,11 +16,41 @@ import {
 } from '../../error.exceptions.js';
 import type { TokenPayload } from '../auth/AuthService.js';
 
+/**
+ * 入力の値を、Prisma の JSON の列に入れられる型にする
+ * 本文のブロックは zod で「type を持つオブジェクト」までしか確かめていない（ほかの項目は unknown）ので、中をたどって JSON の値だけにする
+ * JSON で表せない値（undefined・関数など）は null にする。HTTP の本文は JSON なので、実際には来ない
+ */
+const toJsonValue = (value: unknown): Prisma.InputJsonValue | null => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (Array.isArray(value)) return value.map(toJsonValue);
+  if (typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toJsonValue(item)]));
+  }
+  return null;
+};
+
+// 本文（ブロックの配列か、前の形のマークダウンの文字列）を、DB の JSONB の列に入れる値にする
+const toContentJson = (content: ArticleContentInput['content']): Prisma.InputJsonValue =>
+  typeof content === 'string' ? content : content.map(toJsonValue);
+
+/**
+ * DB の本文を、API の本文の形にする
+ * DB では JSON の値（型の上では何でもありうる）なので、API のスキーマで確かめる
+ * ブロックの配列でも文字列でもない（形が崩れた）ときは、エラーにせず JSON の文字列にして返す
+ * （一覧は全メモを 1 回で返すので、1 件の崩れた本文でサイドバー全体が出なくならないように。画面は文字列を普通の文章として表示する）
+ */
+const toContentData = (content: Prisma.JsonValue): ArticleData['content'] => {
+  const parsed = ArticleContent.safeParse(content);
+  return parsed.success ? parsed.data : JSON.stringify(content);
+};
+
 // DB の行を API の形に変える（authorId は返さない。日時は ISO 形式の文字列にする）
 const toArticleData = (row: Article): ArticleData => ({
   id: row.id,
   title: row.title,
-  content: row.content,
+  content: toContentData(row.content),
   parentId: row.parentId,
   sectionId: row.sectionId,
   createdAt: row.createdAt.toISOString(),
@@ -112,7 +143,7 @@ class ArticleService {
     });
     const position = _min.position === null ? 0 : _min.position - 1;
     const row = await prisma.article.create({
-      data: { title: input.title, content: input.content, position, parentId, sectionId, authorId },
+      data: { title: input.title, content: toContentJson(input.content), position, parentId, sectionId, authorId },
     });
     return toArticleData(row);
   }
@@ -124,7 +155,7 @@ class ArticleService {
     await this.findOwned(payload, id);
     const row = await prisma.article.update({
       where: { id },
-      data: { title: input.title, content: input.content },
+      data: { title: input.title, content: toContentJson(input.content) },
     });
     return toArticleData(row);
   }

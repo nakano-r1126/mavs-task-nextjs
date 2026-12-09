@@ -25,7 +25,7 @@ export const signUpByApi = async (request: APIRequestContext, user: TestUser) =>
 
 // メモを API で作り、ID を返す
 export const createMemoByApi = async (request: APIRequestContext, title: string) => {
-	const response = await request.post(`${apiUrl}/articles`, { data: { title, content: "" } });
+	const response = await request.post(`${apiUrl}/articles`, { data: { title, content: [] } });
 	expect(response.status()).toBe(201);
 	const { id } = await response.json();
 	return Number(id);

@@ -17,7 +17,7 @@ test("ほかのユーザーのメモは、見ることも書き換えること�
 		// API に直接送っても 404（403 にしないのは、その ID のメモがあることも分からないようにするため）
 		expect((await stranger.request.get(`${apiUrl}/articles/${id}`)).status()).toBe(404);
 		expect(
-			(await stranger.request.put(`${apiUrl}/articles/${id}`, { data: { title: "書き換え", content: "" } })).status(),
+			(await stranger.request.put(`${apiUrl}/articles/${id}`, { data: { title: "書き換え", content: [] } })).status(),
 		).toBe(404);
 		expect((await stranger.request.delete(`${apiUrl}/articles/${id}`)).status()).toBe(404);
 

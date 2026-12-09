@@ -121,8 +121,10 @@ describe('使われていない画像の掃除（cleanupUnused）', () => {
   const unused = '22222222-2222-4222-8222-222222222222';
   const stray = '33333333-3333-4333-8333-333333333333';
   const now = new Date('2026-12-09T00:00:00.000Z');
-  // 本文の JSON（ID は大文字でも、どこに書いてあっても拾う）
-  const content = JSON.stringify([{ type: 'memoImage', props: { imageId: used.toUpperCase() } }]);
+  // 本文（JSONB のブロックの配列。ID は大文字でも、入れ子の中のどこに書いてあっても拾う）
+  const content = [
+    { type: 'paragraph', content: [], children: [{ type: 'memoImage', props: { imageId: used.toUpperCase() } }] },
+  ];
 
   it('どの本文にも出てこない、1 日以上前の画像だけを、DB の行とファイルから消す', async () => {
     files.set(used, PNG);

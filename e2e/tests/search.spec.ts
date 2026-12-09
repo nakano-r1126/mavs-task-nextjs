@@ -8,7 +8,7 @@ const post = async (request: APIRequestContext, path: string, data: object) => {
 	const { id } = await response.json();
 	return Number(id);
 };
-const blocks = (text: string) => JSON.stringify([{ type: "paragraph", props: { textColor: "red" }, content: text }]);
+const blocks = (text: string) => [{ type: "paragraph", props: { textColor: "red" }, content: text }];
 
 // サイドバーの検索：すべてのメモ・セクションの中から探し、結果から開ける
 test.describe("検索", () => {

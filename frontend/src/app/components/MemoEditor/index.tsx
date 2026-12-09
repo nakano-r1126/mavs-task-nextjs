@@ -120,7 +120,7 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 					}}
 					className="w-full bg-transparent text-4xl font-bold tracking-tight outline-none placeholder:text-muted-foreground/50"
 				/>
-				{/* 本文はブロックで書く（見出し・箇条書き・チェックリストなど）。保存はブロックの JSON の文字列 */}
+				{/* 本文はブロックで書く（見出し・箇条書き・チェックリストなど）。保存はブロックの配列 */}
 				<div className="-mx-[54px] mt-6 flex flex-1 flex-col">
 					<MemoContentEditor
 						content={memo.content}

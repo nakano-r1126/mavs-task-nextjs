@@ -67,6 +67,7 @@
 | 3-1 | タイトルの長さ・空文字 | 0〜255 文字（256 文字はエラー）。空文字でもよい。スペースだけなら空文字にする（画面では「無題」） | ○ | | | `schemas/article.schema.test.ts` |
 | 3-2 | 「新しいメモ」→ 書く | 入力が止まると自動で保存され、再読み込みしても残る | | | ○ | `memos.spec.ts` |
 | 3-3 | 他人のメモの中に作る | 404 | ○ | ○ | | `ArticleService.test.ts`、`articles.router.test.ts` |
+| 3-4 | 本文の形 | ブロックの配列（type を持つオブジェクト）か、前の形のマークダウンの文字列だけを受け取り、ほかは 400。ブロックの中の項目（props・入れ子など）は落とさずに保存して返す。DB の本文の形が崩れていたら、エラーにせず JSON の文字列にして返す（1 件で一覧全体が止まらない） | ○ | ○ | | `schemas/article.schema.test.ts`、`articles.router.test.ts`、`ArticleService.test.ts` |
 
 ### F-04 ユーザー登録
 
