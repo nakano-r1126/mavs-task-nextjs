@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
 	DndContext,
 	type DragEndEvent,
 	type DragMoveEvent,
+	type DragOverEvent,
 	type DragStartEvent,
 	KeyboardSensor,
 	PointerSensor,
@@ -118,6 +119,8 @@ export default function SidebarTree({
 	const [activeId, setActiveId] = useState<UniqueIdentifier | undefined>(undefined);
 	const [overId, setOverId] = useState<UniqueIdentifier | undefined>(undefined);
 	const [offsetX, setOffsetX] = useState(0);
+	// 最後に重なった行。離したときはこちらを使う（キーボードで ↑↓ のすぐあとに置くと、離したときの知らせ（DragEndEvent）の over が、動かす前の行のままのことがあるため）
+	const latestOverId = useRef<UniqueIdentifier | undefined>(undefined);
 
 	const sensors = useSensors(
 		// 5px 動かしてから、ドラッグを始める（ただのクリックでは、これまでどおりメモを開く）
@@ -148,6 +151,7 @@ export default function SidebarTree({
 	const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
 		setActiveId(active.id);
 		setOverId(active.id);
+		latestOverId.current = active.id;
 		if (activatorEvent instanceof KeyboardEvent) {
 			setKeyboardDragging(true);
 			return;
@@ -156,23 +160,30 @@ export default function SidebarTree({
 		preventNextClick();
 	};
 
-	const handleDragMove = ({ delta, over }: DragMoveEvent) => {
+	// 左右にずらした量（深さを決める）
+	const handleDragMove = ({ delta }: DragMoveEvent) => {
 		setOffsetX(delta.x);
+	};
+
+	// 重なっている行が変わったとき（上下の場所を決める）
+	const handleDragOver = ({ over }: DragOverEvent) => {
+		latestOverId.current = over?.id;
 		setOverId(over?.id);
 	};
 
 	const handleDragEnd = ({ active, over }: DragEndEvent) => {
+		const targetId = latestOverId.current ?? over?.id;
 		reset();
-		if (!over) return;
+		if (targetId === undefined) return;
 
 		if (typeof active.id === "string") {
-			const ids = projectSectionOrder(rows, active.id, over.id);
+			const ids = projectSectionOrder(rows, active.id, targetId);
 			if (ids && ids.join(",") !== sections.map((section) => section.id).join(",")) reorderSections(ids);
 			return;
 		}
 
 		const memo = memos.find((item) => item.id === active.id);
-		const target = projectMemoDrop(rows, active.id, over.id, offsetX, indentPerDepth);
+		const target = projectMemoDrop(rows, active.id, targetId, offsetX, indentPerDepth);
 		if (!memo || !target) return;
 		// 元と同じ場所なら、何もしない
 		const sameParent = memo.parentId === target.parentId && (target.parentId !== null || memo.sectionId === target.sectionId);
@@ -208,6 +219,7 @@ export default function SidebarTree({
 			accessibility={dndAccessibility}
 			onDragStart={handleDragStart}
 			onDragMove={handleDragMove}
+			onDragOver={handleDragOver}
 			onDragEnd={handleDragEnd}
 			onDragCancel={reset}
 		>
