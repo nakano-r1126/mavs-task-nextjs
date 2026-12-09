@@ -1,10 +1,11 @@
 "use client";
-import { type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import {
 	BlockNoteEditor,
 	BlockNoteSchema,
 	defaultBlockSpecs,
 	defaultInlineContentSpecs,
+	defaultStyleSpecs,
 	filterSuggestionItems,
 	insertOrUpdateBlockForSlashMenu,
 } from "@blocknote/core";
@@ -12,13 +13,17 @@ import { SuggestionMenu } from "@blocknote/core/extensions";
 import { ja } from "@blocknote/core/locales";
 import {
 	type DefaultReactSuggestionItem,
+	FormattingToolbar,
+	FormattingToolbarController,
 	SuggestionMenuController,
+	getFormattingToolbarItems,
+	useComponentsContext,
 	getDefaultReactSlashMenuItems,
 	useCreateBlockNote,
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/shadcn";
 import "@blocknote/shadcn/style.css";
-import { FileTextIcon, ImageIcon, LinkIcon, PlayIcon } from "lucide-react";
+import { FileTextIcon, ImageIcon, LinkIcon, MessageSquarePlusIcon, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 import { sectionIdsOf, useMemos } from "@/app/contexts/memos";
 import { useApi } from "@/app/hooks/useApi";
@@ -27,6 +32,12 @@ import { isImageFile, uploadImage } from "@/app/lib/image";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
 import { youtubeVideoIdOf } from "@/app/lib/youtube";
 import type { ArticleContent } from "@/app/types/Article";
+import CommentForm from "@/app/components/Comments/CommentForm";
+import CommentItem from "@/app/components/Comments/CommentItem";
+import CommentPopover from "@/app/components/Comments/CommentPopover";
+import type { MemoComments } from "@/app/hooks/useMemoComments";
+import { COMMENT_THREAD_STYLE } from "@/app/lib/commentThreads";
+import { commentThreadStyleSpec } from "./commentThread";
 import PageLinkMenu, { type PageLinkItem } from "./PageLinkMenu";
 import { pageLinkSpec } from "./pageLink";
 import { imageBlockSpec } from "./imageBlock";
@@ -39,11 +50,13 @@ import { youtubeBlockSpec } from "./youtubeBlock";
  * 文の中には、標準の文字とリンクのほかに、ほかのメモへのリンク（pageLink）を入れられる
  * YouTube の動画だけは、カード（youtube）で入れられる（情報とサムネイルは backend が決まった場所から取る。再生は ▶ を押したときだけ）
  * 画像は、自分で上げたものだけを入れられる（memoImage。本文には画像の ID だけを書き、表示は自分の API から読む）
+ * 文字の書式に、選択箇所へのコメントの印（commentThread。値はコメントのまとまりの ID）を足す
  */
 const { audio, file, image, video, ...blockSpecs } = defaultBlockSpecs;
 const schema = BlockNoteSchema.create({
 	blockSpecs: { ...blockSpecs, youtube: youtubeBlockSpec(), memoImage: imageBlockSpec() },
 	inlineContentSpecs: { ...defaultInlineContentSpecs, pageLink: pageLinkSpec },
+	styleSpecs: { ...defaultStyleSpecs, [COMMENT_THREAD_STYLE]: commentThreadStyleSpec },
 });
 
 type MemoBlock = typeof schema.PartialBlock;
@@ -86,6 +99,27 @@ type Props = {
 	onChange: (content: ArticleContent) => void;
 	// タイトルで Enter を押したときに本文へ移れるよう、フォーカスする関数を親に渡す
 	focusRef: RefObject<(() => void) | null>;
+	// このメモのコメント（選択箇所へのコメントの吹き出しに使う。本文の下の一覧と共有する）
+	comments: MemoComments;
+};
+
+// 開いている吹き出し：選んだ文字への新しいコメント（new）か、印の付いた文字のコメント（thread）
+type OpenComment =
+	| { kind: "new"; anchor: DOMRect; from: number; to: number }
+	| { kind: "thread"; anchor: DOMRect; threadId: string };
+
+// 文字の飾りのツールバーに足す「コメント」のボタン（BlockNote のツールバーと同じ見た目の部品で描く）
+const CommentToolbarButton = ({ onClick }: { onClick: () => void }) => {
+	const Components = useComponentsContext();
+	if (!Components) return null;
+	return (
+		<Components.FormattingToolbar.Button
+			mainTooltip="コメント"
+			label="コメント"
+			icon={<MessageSquarePlusIcon className="size-4" />}
+			onClick={onClick}
+		/>
+	);
 };
 
 /**
@@ -93,7 +127,7 @@ type Props = {
  * 本文は、エディターのブロックの配列をそのまま保存する（DB の列は JSONB。ブロックの入れ子・色・トグルなども、開き直したときに元どおりになる）
  * ブラウザでしか動かないので、親からは next/dynamic の ssr: false で読み込む
  */
-export default function MemoContentEditor({ content, onChange, focusRef }: Props) {
+export default function MemoContentEditor({ content, onChange, focusRef, comments }: Props) {
 	// 開いたときの本文を入れてエディターを作る（メモを切り替えると、親が key を変えてこの部品ごと作り直す）
 	// あとから入れ替えると、元に戻す（Ctrl+Z）で本文が消えるため、作る時点で入れる。変換は最初の 1 回だけでよいので、useState の初期化関数で行う
 	const [initialContent] = useState(() => toBlocks(content));
@@ -227,14 +261,75 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 		onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "memoImage" }),
 	};
 
+	// 開いている吹き出し
+	const [openComment, setOpenComment] = useState<OpenComment | null>(null);
+	const closeComment = useCallback(() => setOpenComment(null), []);
+
+	// ツールバーの「コメント」：選んだ範囲を覚えて、新しいコメントの吹き出しを開く
+	// （入力欄へフォーカスが移っても、覚えた範囲に印を付けられるように、本文の中の位置で覚える。吹き出しを開いている間は本文を触れない）
+	const startComment = () => {
+		const anchor = editor.getSelectionBoundingBox();
+		const { from, to } = editor.transact((tr) => tr.selection);
+		if (!anchor || from === to) return;
+		setOpenComment({ kind: "new", anchor, from, to });
+	};
+
+	// 新しいコメントを送ったら、選んだ範囲に印（threadId）を付ける。本文が変わるので、自動保存で印も保存される
+	const createThread = async (from: number, to: number, body: string) => {
+		const threadId = crypto.randomUUID();
+		const created = await comments.add(body, threadId);
+		if (!created) return false;
+		editor.transact((tr) =>
+			tr.addMark(from, to, editor.pmSchema.marks[COMMENT_THREAD_STYLE].create({ stringValue: threadId })),
+		);
+		setOpenComment(null);
+		return true;
+	};
+
+	// 箇所のコメントがすべて消えたら、本文の印も外す（何もない黄色い箇所が残らないように）
+	const removeThreadMark = (threadId: string) =>
+		editor.transact((tr) => {
+			const markType = editor.pmSchema.marks[COMMENT_THREAD_STYLE];
+			tr.doc.descendants((node, pos) => {
+				const mark = node.marks.find((m) => m.type === markType && m.attrs.stringValue === threadId);
+				if (node.isText && mark) tr.removeMark(pos, pos + node.nodeSize, mark);
+			});
+		});
+
+	const removeThreadComment = async (threadId: string, commentId: number) => {
+		const ok = await comments.remove(commentId);
+		const rest = comments.comments?.filter((comment) => comment.threadId === threadId && comment.id !== commentId);
+		if (ok && rest?.length === 0) {
+			removeThreadMark(threadId);
+			setOpenComment(null);
+		}
+		return ok;
+	};
+
+	// 印の付いた文字を押したら、その箇所のコメントの吹き出しを開く（印の部品は本文の外の React に置けないので、ここでまとめて受ける）
+	const openThreadAt = (event: MouseEvent<HTMLDivElement>) => {
+		if (!(event.target instanceof Element)) return;
+		const mark = event.target.closest<HTMLElement>("[data-thread-id]");
+		const threadId = mark?.dataset.threadId;
+		if (!mark || !threadId) return;
+		setOpenComment({ kind: "thread", anchor: mark.getBoundingClientRect(), threadId });
+	};
+
+	const threadComments =
+		openComment?.kind === "thread"
+			? (comments.comments?.filter((comment) => comment.threadId === openComment.threadId) ?? [])
+			: [];
+
 	return (
-		<div className="min-h-[50vh] flex-1 cursor-text pb-24" onMouseDown={focusEnd}>
+		<div className="min-h-[50vh] flex-1 cursor-text pb-24" onMouseDown={focusEnd} onClick={openThreadAt}>
 			<BlockNoteView
 				editor={editor}
 				// 絵文字のピッカーは、絵文字のデータを外部の CDN から読み込むので使わない
 				emojiPicker={false}
 				// 「/」のメニューは、絵文字を除いたものを自分で出す
 				slashMenu={false}
+				// 文字の飾りのツールバーは、「コメント」のボタンを足したものを自分で出す
+				formattingToolbar={false}
 				theme="light"
 				onChange={() => {
 					// 変わったかどうかは、JSON の文字列にして比べる（カーソルを動かしただけでも呼ばれるため）
@@ -258,6 +353,14 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 						)
 					}
 				/>
+				<FormattingToolbarController
+					formattingToolbar={() => (
+						<FormattingToolbar>
+							{...getFormattingToolbarItems()}
+							<CommentToolbarButton key="comment" onClick={startComment} />
+						</FormattingToolbar>
+					)}
+				/>
 				{/* 項目の型（メモの ID を持つ）を BlockNote に伝える */}
 				<SuggestionMenuController<(query: string) => Promise<PageLinkItem[]>>
 					triggerCharacter="@"
@@ -266,6 +369,37 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 					suggestionMenuComponent={PageLinkMenu}
 				/>
 			</BlockNoteView>
+			{openComment?.kind === "new" && (
+				<CommentPopover anchor={openComment.anchor} label="選択箇所へのコメント" onClose={closeComment}>
+					<CommentForm
+						autoFocus
+						placeholder="選んだ箇所にコメントする（⌘＋Enter で送信）"
+						submitLabel="コメントする"
+						onCancel={closeComment}
+						onSubmit={(body) => createThread(openComment.from, openComment.to, body)}
+					/>
+				</CommentPopover>
+			)}
+			{openComment?.kind === "thread" && (
+				<CommentPopover anchor={openComment.anchor} label="選択箇所へのコメント" onClose={closeComment}>
+					<div className="flex flex-col gap-4">
+						{threadComments.map((comment) => (
+							<CommentItem
+								key={comment.id}
+								comment={comment}
+								onUpdate={comments.update}
+								onRemove={(commentId) => removeThreadComment(openComment.threadId, commentId)}
+							/>
+						))}
+						{comments.comments === undefined && <p className="text-sm text-muted-foreground">読み込み中…</p>}
+						<CommentForm
+							placeholder="返信する（⌘＋Enter で送信）"
+							submitLabel="返信"
+							onSubmit={async (body) => (await comments.add(body, openComment.threadId)) !== undefined}
+						/>
+					</div>
+				</CommentPopover>
+			)}
 		</div>
 	);
 }

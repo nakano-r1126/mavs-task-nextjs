@@ -21,6 +21,10 @@
       "description": "サインイン・サインアウト（トークンの Cookie の発行と削除）"
     },
     {
+      "name": "comments",
+      "description": "メモへのコメント。メモ全体へのコメント（threadId が null）と、本文の選択した箇所へのコメント（threadId でまとめる）。今はメモの持ち主だけが使える"
+    },
+    {
       "name": "images",
       "description": "本文に貼る画像（ログイン中のユーザーの画像だけを扱う）。情報は DB、中身は保存先（ローカルでは Docker のボリューム）に置く"
     },
@@ -659,6 +663,125 @@
           "id",
           "mimeType",
           "size"
+        ]
+      },
+      "ListCommentsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentResponse"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CommentResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "articleId": {
+            "type": "integer",
+            "example": 1
+          },
+          "threadId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "選択箇所へのコメントのまとまり（UUID）。null ならメモ全体へのコメント",
+            "example": null
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "example": "来週の会議で確認する"
+          },
+          "author": {
+            "$ref": "#/components/schemas/CommentAuthor"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-09T10:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-09T10:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "articleId",
+          "threadId",
+          "body",
+          "author",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CommentAuthor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "sample"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CreateCommentBody": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "example": "来週の会議で確認する"
+          },
+          "threadId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "default": null,
+            "description": "選択箇所へのコメントのまとまり（UUID）。null ならメモ全体へのコメント",
+            "example": null
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "UpdateCommentBody": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "example": "来週の会議で確認する"
+          }
+        },
+        "required": [
+          "body"
         ]
       }
     },
@@ -2296,6 +2419,382 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articles/{id}/comments": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "メモのコメントの一覧を取得する",
+        "description": "メモ全体へのコメントも、選択箇所へのコメントも、書いた順に返す。他人のメモ・ないメモは 404",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCommentsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "メモにコメントする",
+        "description": "threadId を渡さない（null）とメモ全体へのコメント。UUID を渡すと選択箇所へのコメント（同じ threadId なら返信）。本文の箇所の印（文字の書式）は、画面が本文に書く",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "作成したコメント",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articles/{id}/comments/{commentId}": {
+      "put": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "自分のコメントを書き直す",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCommentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "書き直したコメント",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "入力内容が正しくない",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "認証されていない・トークンが無効",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "見つからない（他人のデータを含む）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "サーバーのエラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "自分のコメントを削除する",
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "example": 1
+            },
+            "required": true,
+            "name": "commentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "削除したコメント",
+            "headers": {
+              "Set-Cookie": {
+                "description": "トークンを入れた Cookie（`token=...; HttpOnly; SameSite=Lax; Max-Age=3600`。Max-Age は有効期限の秒数で、初期値は 1 時間）。ブラウザが保存し、以降のリクエストに自動で付ける。本文にはトークンを入れない",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentResponse"
                 }
               }
             }

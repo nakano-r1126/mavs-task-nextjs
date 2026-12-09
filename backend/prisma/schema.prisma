@@ -39,6 +39,7 @@ model User {
   articles  Article[]
   sections  Section[]
   images    Image[]
+  comments  Comment[]
 
   @@map("users")
 }
@@ -108,6 +109,7 @@ model Article {
   // セクションも (section_id, author_id) の組で指す。持ち主が同じセクションにしか入れられない
   // （サービスでも確かめているが、確かめ忘れたコードがあっても、他人のセクション・メモを指すデータを DB が作らせない）
   section   Section?  @relation(fields: [sectionId, authorId], references: [id, authorId], onDelete: Cascade)
+  comments  Comment[]
 
   // 中のメモが親を (id, author_id) の組で指すための一意の制約
   @@unique([id, authorId])
@@ -144,4 +146,38 @@ model Image {
 
   @@index([authorId])
   @@map("images")
+}
+
+/// メモへのコメント（あとからの補足・フィードバック）。メモ全体へのコメントと、本文の選択した箇所へのコメント（吹き出し）の 2 種類
+///
+/// 選択箇所へのコメントは `thread_id` でまとめる（1 つの箇所への、最初のコメントと返信）。本文の側には、その箇所の文字の書式（`commentThread`）に `thread_id` だけを書く（画像と同じく、本文には ID だけ）
+///
+/// 今はメモの持ち主だけがコメントできる（個人利用）。書いた人（`author_id`）はメモの持ち主とは別の列で持ち、共有を足したときに DB を作り直さずに済むようにしている
+///
+/// インデックス：`(article_id, created_at)`（メモのコメントを書いた順に取る）
+///
+/// @namespace テーブル
+model Comment {
+  /// 主キー（連番）
+  id        Int      @id @default(autoincrement())
+  /// コメントしたメモ。→ `articles.id`、ON DELETE CASCADE（メモを消すとコメントも消える）
+  articleId Int      @map("article_id")
+  /// 書いたユーザー。→ `users.id`、ON DELETE CASCADE
+  authorId  Int      @map("author_id")
+  /// 選択箇所へのコメントのまとまり（UUID。画面が作る）。空ならメモ全体へのコメント
+  threadId  String?  @map("thread_id") @db.Uuid
+  /// コメントの本文（文字だけ。2000 文字まで）
+  body      String   @db.VarChar(2000)
+  /// 書いた日時
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  /// 更新日時（書き直したとき）
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+  // メモを消すと、そのメモへのコメントも消える
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  // ユーザーを消すと、そのユーザーが書いたコメントも消える
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // 「このメモのコメントを書いた順に」取る一覧用
+  @@index([articleId, createdAt])
+  @@map("comments")
 }

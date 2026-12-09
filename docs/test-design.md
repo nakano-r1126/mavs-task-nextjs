@@ -129,6 +129,17 @@
 | 12-2 | 動画の ID の形が違う | 400。取りに行かない | ○ | ○ | | `YoutubeService.test.ts`、`youtube.router.test.ts` |
 | 12-3 | ない動画・YouTube から取れない | 404・502 | ○ | ○ | | `YoutubeService.test.ts`、`youtube.router.test.ts` |
 
+### F-14 コメント
+
+| No. | 観点 | 期待する結果 | 単体 | API | E2E | テスト |
+|---|---|---|---|---|---|---|
+| 14-1 | 入力のルール | 本文は 1〜2000 文字（前後の空白を除く）。`threadId` は UUID か null（渡さなければ null）。違えば 400 | ○ | ○ | | `schemas/comment.schema.test.ts`、`comments.router.test.ts` |
+| 14-2 | このメモへのコメント | 書くとユーザー名・日時と一緒に本文の下に出て、再読み込みしても残る。書き直すと「編集済み」、削除すると消える | | | ○ | `comments.spec.ts` |
+| 14-3 | 選択箇所へのコメント | 選んだ文字に印（書式）が付き、本文（JSONB）とコメントに同じ `threadId` が入る。再読み込みしても印が残り、押すと吹き出しで出て返信できる。最後のコメントを消すと印も消える | | | ○ | `comments.spec.ts` |
+| 14-4 | 他人のメモのコメント | 一覧・作成・書き直し・削除のどれも 404。持ち主のコメントは残る | ○ | ○ | ○ | `CommentService.test.ts`、`comments.router.test.ts`、`comments.spec.ts` |
+| 14-5 | 自分のコメントでない | 書き直し・削除は 404 で、変えない（ほかのメモのコメントの ID を混ぜても見つからない） | ○ | ○ | | `CommentService.test.ts`、`comments.router.test.ts` |
+| 14-6 | 箇所の文字を本文から消した | そのコメントは本文の下の「本文から消えた箇所へのコメント」に出る | | | | 手動（ブラウザ） |
+
 ### F-06 ブロックのエディター・ページへのリンク
 
 | No. | 観点 | 期待する結果 | 単体 | API | E2E | テスト |
