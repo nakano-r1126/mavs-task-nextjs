@@ -139,7 +139,8 @@
 | [screens/](screens/README.md) | 画面一覧・画面遷移図・各画面の仕様書 |
 | [api/openapi.json](api/openapi.json) | API 仕様（OpenAPI） |
 | [er.md](er.md) | ER 図・テーブル定義 |
-| [decisions.md](decisions.md) | 技術選定の理由 |
+| [decisions-summary.md](decisions-summary.md) | 技術選定の要点（簡易版） |
+| [decisions.md](decisions.md) | 技術選定の理由（詳しい版） |
 | [test-design.md](test-design.md) | テスト設計書（観点。ケースの一覧は [test-cases.md](test-cases.md)） |
 | [testing.md](testing.md) | テスト方針 |
 | [improvements.md](improvements.md) | 現行からのブラッシュアップ案 |

@@ -20,7 +20,7 @@
 ### 提出物
 - 各画面の仕様書（形式は自由）→ `docs/screens/` に置く。一般的な画面仕様書の形（番号付きの画面イメージ → 画面項目（No.・I/O・必須・文字数）→ イベント）にそろえ、画面イメージは `cd e2e && npm run screenshots` で撮る（`docs/screens/images/`）
 - GitHub リポジトリ（このフォーク。**公開リポジトリ**）
-- その他、開発に必要だと思うもの → README（概要・機能・動かし方・課題の構成との対応）、`docs/basic-design.md`（基本設計書。全体の一覧と要点。機能・画面・API を足したら一覧も直す）、`docs/architecture.md`（構成図）、`docs/er.md`（ER 図・テーブル定義。`schema.prisma` から `npm run docs:er` で作る。手で直さない）、`docs/api/openapi.json`（API 仕様）、`docs/test-design.md`（テスト設計書。機能ごとの観点と、どのテストで確かめるか。テストを足したら観点表も直す）、`docs/test-cases.md`（テストケースの一覧。`npm run pdf` がテストのコードから作る。手で直さない）、`docs/testing.md`（テスト方針）、`docs/decisions.md`（技術選定の理由）、`docs/improvements.md`（現行からのブラッシュアップ案）。納品物として、これらを PDF にしたものを `deliverables/` に置く（`cd e2e && npm run pdf`。元の Markdown は残す。ドキュメントを直したら作り直してコミットする）。図は Mermaid で書く（GitHub がそのまま図にする）。機能を足したら README の機能の表と、ER 図・改善点も直す
+- その他、開発に必要だと思うもの → README（概要・機能・動かし方・課題の構成との対応）、`docs/basic-design.md`（基本設計書。全体の一覧と要点。機能・画面・API を足したら一覧も直す）、`docs/architecture.md`（構成図）、`docs/er.md`（ER 図・テーブル定義。`schema.prisma` から `npm run docs:er` で作る。手で直さない）、`docs/api/openapi.json`（API 仕様）、`docs/test-design.md`（テスト設計書。機能ごとの観点と、どのテストで確かめるか。テストを足したら観点表も直す）、`docs/test-cases.md`（テストケースの一覧。`npm run pdf` がテストのコードから作る。手で直さない）、`docs/testing.md`（テスト方針）、`docs/decisions-summary.md`（技術選定の要点。簡易版）、`docs/decisions.md`（技術選定の理由）、`docs/improvements.md`（現行からのブラッシュアップ案）。納品物として、これらを PDF にしたものを `deliverables/` に置く（`cd e2e && npm run pdf`。元の Markdown は残す。ドキュメントを直したら作り直してコミットする）。図は Mermaid で書く（GitHub がそのまま図にする）。機能を足したら README の機能の表と、ER 図・改善点も直す
 
 ### 発表
 最終日に、アプリを動かしながら説明する。難しかったところ・工夫したところも話す。
