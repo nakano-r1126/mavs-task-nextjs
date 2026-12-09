@@ -3,7 +3,7 @@ import type { PrismaClient } from '../src/generated/prisma/client.js';
 /**
  * 発表・お試し用のメモ（sample@test.com に入れる）
  * - セクション・メモの中のメモ・いろいろなブロック・ページへのリンクを、開いてすぐ見せられるようにする
- * - 本文は、画面のエディター（BlockNote）が保存するのと同じ、ブロックの JSON の文字列で入れる
+ * - 本文は、画面のエディター（BlockNote）が保存するのと同じ、ブロックの配列で入れる（列は JSONB）
  *   ブロックの ID や、書かなかった設定（文字の色など）は、エディターが開いたときに補う
  * - 画像と YouTube の動画は入れない（画像はファイルが要り、YouTube は開いたときに外へ取りに行くため）
  */
@@ -360,7 +360,7 @@ export const createDemoMemos = async (prisma: PrismaClient, authorId: number): P
     for (const [position, memo] of memos.entries()) {
       // 中のメモにはセクションを入れない（親についていく決まり）
       const article = await prisma.article.create({
-        data: { title: memo.title, content: '', position, parentId, sectionId: parentId ? null : sectionId, authorId },
+        data: { title: memo.title, content: [], position, parentId, sectionId: parentId ? null : sectionId, authorId },
       });
       ids.set(memo.key, article.id);
       created.push({ id: article.id, memo });
@@ -381,7 +381,7 @@ export const createDemoMemos = async (prisma: PrismaClient, authorId: number): P
     return { type: 'pageLink', props: { memoId } };
   };
   for (const { id, memo } of created) {
-    await prisma.article.update({ where: { id }, data: { content: JSON.stringify(memo.body(link)) } });
+    await prisma.article.update({ where: { id }, data: { content: memo.body(link) } });
   }
   return created.length;
 };

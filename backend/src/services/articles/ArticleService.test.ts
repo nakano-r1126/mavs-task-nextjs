@@ -28,17 +28,20 @@ vi.mock('../../db/prisma.js', () => ({ default: { article, section, $transaction
 const service = new ArticleService();
 // ログイン中のユーザーは sample（ID 1）。id 9 は other のメモという想定
 const sample = { userId: 1 };
+// 本文のブロックの例（画面のエディターが保存する形）
+const milk = [{ type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '牛乳', styles: {} }] }];
+const egg = [{ type: 'paragraph', content: [{ type: 'text', text: '卵', styles: {} }] }];
 const row = {
   id: 5,
   title: '買い物リスト',
-  content: '牛乳',
+  content: milk,
   parentId: null,
   sectionId: null,
   authorId: 1,
   createdAt: new Date('2026-12-05T10:00:00.000Z'),
   updatedAt: new Date('2026-12-05T11:00:00.000Z'),
 };
-const input = { title: '更新後', content: '卵' };
+const input = { title: '更新後', content: egg };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -63,7 +66,7 @@ describe('一覧（list）', () => {
       {
         id: 5,
         title: '買い物リスト',
-        content: '牛乳',
+        content: milk,
         parentId: null,
         sectionId: null,
         createdAt: '2026-12-05T10:00:00.000Z',
@@ -89,19 +92,53 @@ describe('1 件取得（get）', () => {
   });
 });
 
+describe('本文（JSONB）の読み書き', () => {
+  it('DB の本文（ブロックの配列）は、そのまま返す。前の形（マークダウン）の文字列も文字列のまま返す', async () => {
+    article.findMany.mockResolvedValue([row, { ...row, id: 6, content: '# 買い物' }]);
+
+    const [blocks, markdown] = await service.list(sample);
+
+    expect(blocks?.content).toEqual(milk);
+    expect(markdown?.content).toBe('# 買い物');
+  });
+
+  it.each([
+    { label: '配列でない JSON', content: { type: 'paragraph' }, text: '{"type":"paragraph"}' },
+    { label: 'ブロックでない値の配列', content: [1, 2, 3], text: '[1,2,3]' },
+    { label: 'type のないブロック', content: [{ content: 'a' }], text: '[{"content":"a"}]' },
+  ])('DB の本文が「$label」（形が崩れている）なら、エラーにせず JSON の文字列にして返す（1 件で一覧全体が止まらないように）', async ({ content, text }) => {
+    article.findMany.mockResolvedValue([row, { ...row, id: 6, content }]);
+
+    const [ok, broken] = await service.list(sample);
+
+    expect(ok?.content).toEqual(milk);
+    expect(broken?.content).toBe(text);
+  });
+
+  it('保存するときは、ブロックの中の値を JSON の値のまま DB に渡す（入れ子・null・数値も）', async () => {
+    const content = [{ type: 'table', props: { width: 2, empty: null }, children: [{ type: 'paragraph', content: [] }] }];
+    article.findFirst.mockResolvedValue(row);
+    article.update.mockResolvedValue({ ...row, content });
+
+    await service.update(sample, 5, { title: 'a', content });
+
+    expect(article.update).toHaveBeenCalledWith({ where: { id: 5 }, data: { title: 'a', content } });
+  });
+});
+
 describe('作成（create）', () => {
   it('作者はトークンのユーザーにし、同じ親の中の一番上（並び順の一番小さい値より 1 小さい）に置く', async () => {
     article.aggregate.mockResolvedValue({ _min: { position: -2 } });
     article.create.mockResolvedValue(row);
 
-    await service.create(sample, { title: '買い物リスト', content: '牛乳', parentId: null, sectionId: null });
+    await service.create(sample, { title: '買い物リスト', content: milk, parentId: null, sectionId: null });
 
     expect(article.aggregate).toHaveBeenCalledWith({
       where: { authorId: 1, parentId: null, sectionId: null },
       _min: { position: true },
     });
     expect(article.create).toHaveBeenCalledWith({
-      data: { title: '買い物リスト', content: '牛乳', position: -3, parentId: null, sectionId: null, authorId: 1 },
+      data: { title: '買い物リスト', content: milk, position: -3, parentId: null, sectionId: null, authorId: 1 },
     });
     // 「メモ」（sectionId が null）に作るときは、セクションを探さない
     expect(section.findFirst).not.toHaveBeenCalled();
@@ -111,10 +148,10 @@ describe('作成（create）', () => {
     article.aggregate.mockResolvedValue({ _min: { position: null } });
     article.create.mockResolvedValue(row);
 
-    await service.create(sample, { title: '', content: '', parentId: null, sectionId: null });
+    await service.create(sample, { title: '', content: [], parentId: null, sectionId: null });
 
     expect(article.create).toHaveBeenCalledWith({
-      data: { title: '', content: '', position: 0, parentId: null, sectionId: null, authorId: 1 },
+      data: { title: '', content: [], position: 0, parentId: null, sectionId: null, authorId: 1 },
     });
   });
 
@@ -124,7 +161,7 @@ describe('作成（create）', () => {
     article.create.mockResolvedValue({ ...row, id: 6, parentId: 5 });
 
     // 中のメモはセクションを持たない（親についていく）ので、セクションを渡しても使わない
-    await service.create(sample, { title: '', content: '', parentId: 5, sectionId: 7 });
+    await service.create(sample, { title: '', content: [], parentId: 5, sectionId: 7 });
 
     expect(article.findFirst).toHaveBeenCalledWith({ where: { id: 5, authorId: 1 } });
     expect(article.aggregate).toHaveBeenCalledWith({
@@ -132,7 +169,7 @@ describe('作成（create）', () => {
       _min: { position: true },
     });
     expect(article.create).toHaveBeenCalledWith({
-      data: { title: '', content: '', position: 0, parentId: 5, sectionId: null, authorId: 1 },
+      data: { title: '', content: [], position: 0, parentId: 5, sectionId: null, authorId: 1 },
     });
   });
 
@@ -141,7 +178,7 @@ describe('作成（create）', () => {
     article.aggregate.mockResolvedValue({ _min: { position: null } });
     article.create.mockResolvedValue({ ...row, sectionId: 7 });
 
-    await service.create(sample, { title: '', content: '', parentId: null, sectionId: 7 });
+    await service.create(sample, { title: '', content: [], parentId: null, sectionId: 7 });
 
     expect(section.findFirst).toHaveBeenCalledWith({ where: { id: 7, authorId: 1 } });
     expect(article.aggregate).toHaveBeenCalledWith({
@@ -149,7 +186,7 @@ describe('作成（create）', () => {
       _min: { position: true },
     });
     expect(article.create).toHaveBeenCalledWith({
-      data: { title: '', content: '', position: 0, parentId: null, sectionId: 7, authorId: 1 },
+      data: { title: '', content: [], position: 0, parentId: null, sectionId: 7, authorId: 1 },
     });
   });
 
@@ -157,7 +194,7 @@ describe('作成（create）', () => {
     section.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create(sample, { title: '', content: '', parentId: null, sectionId: 9 })
+      service.create(sample, { title: '', content: [], parentId: null, sectionId: 9 })
     ).rejects.toThrow(NotFoundException);
     expect(section.findFirst).toHaveBeenCalledWith({ where: { id: 9, authorId: 1 } });
     expect(article.create).not.toHaveBeenCalled();
@@ -167,7 +204,7 @@ describe('作成（create）', () => {
     article.findFirst.mockResolvedValue(null);
 
     await expect(
-      service.create(sample, { title: '', content: '', parentId: 9, sectionId: null })
+      service.create(sample, { title: '', content: [], parentId: 9, sectionId: null })
     ).rejects.toThrow(NotFoundException);
     expect(article.findFirst).toHaveBeenCalledWith({ where: { id: 9, authorId: 1 } });
     expect(article.create).not.toHaveBeenCalled();

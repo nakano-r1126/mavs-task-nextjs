@@ -86,7 +86,8 @@ class ImageService {
   async cleanupUnused(now = new Date()): Promise<{ images: number; files: number }> {
     const used = new Set<string>();
     for (const { content } of await prisma.article.findMany({ select: { content: true } })) {
-      for (const match of content.toLowerCase().matchAll(UUID_PATTERN)) used.add(match[0]);
+      // 本文は JSONB（ブロックの配列）なので、文字列にしてから探す
+      for (const match of JSON.stringify(content).toLowerCase().matchAll(UUID_PATTERN)) used.add(match[0]);
     }
 
     const cutoff = new Date(now.getTime() - uploadConfig.cleanupGraceSeconds * 1000);

@@ -9,74 +9,101 @@ import {
 
 // メモの入力のバリデーション（ルールの細部）。API がこのスキーマを使っているか・出力の形は、API テストで確かめる
 
+// 本文のブロックの例（画面のエディターが保存する形）
+const milk = [{ type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '牛乳', styles: {} }] }];
+
 describe('メモの作成・更新の入力のバリデーション（CreateArticleBody / UpdateArticleBody）', () => {
   // 作成と更新は同じ入力なので、両方に同じテストを流す
   describe.each([
     { name: 'CreateArticleBody', schema: CreateArticleBody },
     { name: 'UpdateArticleBody', schema: UpdateArticleBody },
   ])('$name', ({ schema }) => {
-    it('タイトルと本文があれば通る', () => {
-      expect(schema.parse({ title: '買い物リスト', content: '牛乳' })).toMatchObject({
+    it('タイトルと本文（ブロックの配列）があれば通る', () => {
+      expect(schema.parse({ title: '買い物リスト', content: milk })).toMatchObject({
         title: '買い物リスト',
-        content: '牛乳',
+        content: milk,
       });
     });
 
     it('タイトルの前後の空白は取り除く', () => {
-      expect(schema.parse({ title: '  買い物リスト  ', content: '' }).title).toBe('買い物リスト');
+      expect(schema.parse({ title: '  買い物リスト  ', content: [] }).title).toBe('買い物リスト');
     });
 
-    it('本文は空でもよい', () => {
-      expect(schema.safeParse({ title: 'a', content: '' }).success).toBe(true);
+    it('本文は空（[]）でもよい', () => {
+      expect(schema.safeParse({ title: 'a', content: [] }).success).toBe(true);
     });
 
-    it('本文（ブロックの JSON の文字列）は、空白も含めて手を加えずに受け取る', () => {
-      const content = ' [{"type":"paragraph","content":"  牛乳  "}]\n';
+    it('ブロックの type 以外の項目（props・中の文字・入れ子の children）は、手を加えずにすべて受け取る', () => {
+      const content = [
+        {
+          type: 'bulletListItem',
+          id: 'abc',
+          props: { textColor: 'red', level: 2, checked: false, empty: null },
+          content: [{ type: 'text', text: '  牛乳  ', styles: { bold: true } }],
+          children: [{ type: 'paragraph', content: [], children: [] }],
+        },
+      ];
+      expect(schema.parse({ title: 'a', content }).content).toEqual(content);
+    });
+
+    it('前の形（マークダウン）の文字列も、空白も含めて手を加えずに受け取る', () => {
+      const content = ' # 買い物\n- 牛乳  \n';
       expect(schema.parse({ title: 'a', content }).content).toBe(content);
+    });
+
+    it.each([
+      { label: '数値', content: 1 },
+      { label: 'null', content: null },
+      { label: 'オブジェクト（配列でない）', content: { type: 'paragraph' } },
+      { label: 'type のないブロック', content: [{ content: '牛乳' }] },
+      { label: 'type が文字列でないブロック', content: [{ type: 1 }] },
+      { label: 'ブロックでない値の入った配列', content: ['牛乳'] },
+    ])('本文が「$label」ならエラー', ({ content }) => {
+      expect(schema.safeParse({ title: 'a', content }).success).toBe(false);
     });
 
     it.each([
       { label: '空', title: '' },
       { label: '空白だけ', title: '   ' },
     ])('タイトルが「$label」でも通り、空の文字列になる（画面では「無題」と表示する）', ({ title }) => {
-      expect(schema.parse({ title, content: '' }).title).toBe('');
+      expect(schema.parse({ title, content: [] }).title).toBe('');
     });
 
     it('タイトルは 255 文字まで通り、256 文字ならエラー', () => {
-      expect(schema.safeParse({ title: 'あ'.repeat(255), content: '' }).success).toBe(true);
-      const result = schema.safeParse({ title: 'あ'.repeat(256), content: '' });
+      expect(schema.safeParse({ title: 'あ'.repeat(255), content: [] }).success).toBe(true);
+      const result = schema.safeParse({ title: 'あ'.repeat(256), content: [] });
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]?.message).toBe('タイトルは 255 文字以内で入力してください');
     });
 
     it('タイトルや本文がない・文字列でないならエラー', () => {
-      expect(schema.safeParse({ content: '' }).success).toBe(false);
+      expect(schema.safeParse({ content: [] }).success).toBe(false);
       expect(schema.safeParse({ title: 'a' }).success).toBe(false);
-      expect(schema.safeParse({ title: 1, content: '' }).success).toBe(false);
+      expect(schema.safeParse({ title: 1, content: [] }).success).toBe(false);
     });
 
     it('id や authorId を送っても受け取らない（クライアントに決めさせない）', () => {
-      const parsed = schema.parse({ title: 'a', content: '', id: 99, authorId: 2 });
+      const parsed = schema.parse({ title: 'a', content: [], id: 99, authorId: 2 });
       expect(parsed).not.toHaveProperty('id');
       expect(parsed).not.toHaveProperty('authorId');
     });
   });
 
   it('作成では親のメモを指定できる。指定しなければ一番上の階層（null）', () => {
-    expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: 5 }).parentId).toBe(5);
-    expect(CreateArticleBody.parse({ title: 'a', content: '' }).parentId).toBeNull();
-    expect(CreateArticleBody.parse({ title: 'a', content: '', parentId: null }).parentId).toBeNull();
+    expect(CreateArticleBody.parse({ title: 'a', content: [], parentId: 5 }).parentId).toBe(5);
+    expect(CreateArticleBody.parse({ title: 'a', content: [] }).parentId).toBeNull();
+    expect(CreateArticleBody.parse({ title: 'a', content: [], parentId: null }).parentId).toBeNull();
     // セクションは、指定しなければ「メモ」（null）
-    expect(CreateArticleBody.parse({ title: 'a', content: '' }).sectionId).toBeNull();
-    expect(CreateArticleBody.parse({ title: 'a', content: '', sectionId: 7 }).sectionId).toBe(7);
+    expect(CreateArticleBody.parse({ title: 'a', content: [] }).sectionId).toBeNull();
+    expect(CreateArticleBody.parse({ title: 'a', content: [], sectionId: 7 }).sectionId).toBe(7);
   });
 
   it.each([[0], [-1], [1.5], ['5']])('作成の親のメモの ID が %s ならエラー', (parentId) => {
-    expect(CreateArticleBody.safeParse({ title: 'a', content: '', parentId }).success).toBe(false);
+    expect(CreateArticleBody.safeParse({ title: 'a', content: [], parentId }).success).toBe(false);
   });
 
   it('更新では親のメモを受け取らない（移動は別の API）', () => {
-    expect(UpdateArticleBody.parse({ title: 'a', content: '', parentId: 5 })).not.toHaveProperty('parentId');
+    expect(UpdateArticleBody.parse({ title: 'a', content: [], parentId: 5 })).not.toHaveProperty('parentId');
   });
 });
 

@@ -29,10 +29,20 @@ vi.mock('../../services/articles/ArticleService.js', () => ({
 
 const app = createApp();
 const cookie = tokenCookieOf(1);
+// 本文のブロックの例。色や入れ子（children）など、type 以外の項目も持つ
+const milk = [
+  {
+    type: 'checkListItem',
+    id: 'b1',
+    props: { checked: false, textColor: 'red' },
+    content: [{ type: 'text', text: '牛乳', styles: { bold: true } }],
+    children: [{ type: 'paragraph', props: {}, content: [], children: [] }],
+  },
+];
 const memo = {
   id: 5,
   title: '買い物リスト',
-  content: '牛乳',
+  content: milk,
   parentId: null,
   sectionId: null,
   createdAt: '2026-12-05T10:00:00.000Z',
@@ -60,7 +70,7 @@ describe('認証', () => {
   ];
 
   it.each(routes)('Cookie がなければ $method $path は 401 で、サービスを呼ばない', async ({ method, path }) => {
-    const response = await request(app)[method](path).send({ title: 'a', content: '' });
+    const response = await request(app)[method](path).send({ title: 'a', content: [] });
     expect(response.status).toBe(401);
     for (const fn of Object.values(articleService)) expect(fn).not.toHaveBeenCalled();
   });
@@ -131,36 +141,36 @@ describe('POST /articles', () => {
     const response = await request(app)
       .post('/articles')
       .set('Cookie', cookie)
-      .send({ title: '  買い物リスト  ', content: '牛乳' });
+      .send({ title: '  買い物リスト  ', content: milk });
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual(memo);
     expect(articleService.create).toHaveBeenCalledWith(
       { userId: 1 },
-      { title: '買い物リスト', content: '牛乳', parentId: null, sectionId: null }
+      { title: '買い物リスト', content: milk, parentId: null, sectionId: null }
     );
   });
 
   it('authorId を送っても受け取らない（作者はトークンのユーザー）', async () => {
     articleService.create.mockResolvedValue(memo);
 
-    await request(app).post('/articles').set('Cookie', cookie).send({ title: 'a', content: '', authorId: 2 });
+    await request(app).post('/articles').set('Cookie', cookie).send({ title: 'a', content: [], authorId: 2 });
 
     expect(articleService.create).toHaveBeenCalledWith(
       { userId: 1 },
-      { title: 'a', content: '', parentId: null, sectionId: null }
+      { title: 'a', content: [], parentId: null, sectionId: null }
     );
   });
 
   it('タイトルが空でも作れる（「新しいメモ」を押した瞬間に作るため）', async () => {
     articleService.create.mockResolvedValue({ ...memo, title: '' });
 
-    const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: '' });
+    const response = await request(app).post('/articles').set('Cookie', cookie).send({ title: '', content: [] });
 
     expect(response.status).toBe(201);
     expect(articleService.create).toHaveBeenCalledWith(
       { userId: 1 },
-      { title: '', content: '', parentId: null, sectionId: null }
+      { title: '', content: [], parentId: null, sectionId: null }
     );
   });
 
@@ -170,11 +180,11 @@ describe('POST /articles', () => {
     const response = await request(app)
       .post('/articles')
       .set('Cookie', cookie)
-      .send({ title: '', content: '', parentId: 9, sectionId: null });
+      .send({ title: '', content: [], parentId: 9, sectionId: null });
 
     expect(articleService.create).toHaveBeenCalledWith(
       { userId: 1 },
-      { title: '', content: '', parentId: 9, sectionId: null }
+      { title: '', content: [], parentId: 9, sectionId: null }
     );
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ message: '親のメモが見つかりません' });
@@ -184,10 +194,20 @@ describe('POST /articles', () => {
     const response = await request(app)
       .post('/articles')
       .set('Cookie', cookie)
-      .send({ title: 'あ'.repeat(256), content: '' });
+      .send({ title: 'あ'.repeat(256), content: [] });
 
     expect(response.status).toBe(400);
     expect(response.body.issues).toEqual([{ path: 'body.title', message: 'タイトルは 255 文字以内で入力してください' }]);
+    expect(articleService.create).not.toHaveBeenCalled();
+  });
+  it('本文がブロックの配列でない（type のないブロック）なら 400 で、サービスを呼ばない', async () => {
+    const response = await request(app)
+      .post('/articles')
+      .set('Cookie', cookie)
+      .send({ title: 'a', content: [{ text: '牛乳' }] });
+
+    expect(response.status).toBe(400);
+    expect(response.body.issues[0].path).toMatch(/^body\.content/);
     expect(articleService.create).not.toHaveBeenCalled();
   });
 });
@@ -199,11 +219,28 @@ describe('PUT /articles/:id', () => {
     const response = await request(app)
       .put('/articles/5')
       .set('Cookie', cookie)
-      .send({ title: '更新後', content: '牛乳' });
+      .send({ title: '更新後', content: milk });
 
     expect(response.status).toBe(200);
     expect(response.body.title).toBe('更新後');
-    expect(articleService.update).toHaveBeenCalledWith({ userId: 1 }, 5, { title: '更新後', content: '牛乳' });
+    expect(articleService.update).toHaveBeenCalledWith({ userId: 1 }, 5, { title: '更新後', content: milk });
+  });
+
+  it('本文のブロックは、type 以外の項目（props・中の文字・入れ子）も落とさずにそのまま返す', async () => {
+    articleService.update.mockResolvedValue(memo);
+
+    const response = await request(app).put('/articles/5').set('Cookie', cookie).send({ title: 'a', content: milk });
+
+    expect(response.body.content).toEqual(milk);
+  });
+
+  it('前の形（マークダウン）の本文は、文字列のまま受け取って返す', async () => {
+    articleService.update.mockResolvedValue({ ...memo, content: '# 買い物' });
+
+    const response = await request(app).put('/articles/5').set('Cookie', cookie).send({ title: 'a', content: '# 買い物' });
+
+    expect(articleService.update).toHaveBeenCalledWith({ userId: 1 }, 5, { title: 'a', content: '# 買い物' });
+    expect(response.body.content).toBe('# 買い物');
   });
 });
 
