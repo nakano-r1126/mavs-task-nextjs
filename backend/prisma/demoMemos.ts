@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '../src/generated/prisma/client.js';
 
 /**
@@ -6,11 +7,22 @@ import type { PrismaClient } from '../src/generated/prisma/client.js';
  * - 本文は、画面のエディター（BlockNote）が保存するのと同じ、ブロックの配列で入れる（列は JSONB）
  *   ブロックの ID や、書かなかった設定（文字の色など）は、エディターが開いたときに補う
  * - 画像と YouTube の動画は入れない（画像はファイルが要り、YouTube は開いたときに外へ取りに行くため）
+ * - コメントも入れる（このメモへのコメントと、本文の選択箇所へのコメント。選択箇所は、画面と同じく文字の書式 commentThread に thread_id を書く）
  */
 
 // ---- 本文のブロックを作る部品 ----
 
-type Styles = { bold?: true; italic?: true; underline?: true; strike?: true; code?: true; textColor?: string; backgroundColor?: string };
+type Styles = {
+  bold?: true;
+  italic?: true;
+  underline?: true;
+  strike?: true;
+  code?: true;
+  textColor?: string;
+  backgroundColor?: string;
+  // 選択箇所へのコメントの印（値は comments.thread_id）
+  commentThread?: string;
+};
 type Inline = { type: 'text'; text: string; styles: Styles } | { type: 'pageLink'; props: { memoId: number } };
 type Block = {
   type: string;
@@ -53,12 +65,24 @@ const divider = (): Block => ({ type: 'divider' });
 
 // ---- メモの木 ----
 
+// 本文を作るときに使える部品
+type BodyTools = {
+  // link(key) でリンク先のメモへのリンクを作れる
+  link: (key: string) => Inline;
+  // commented(text, threadKey) で、選択箇所へのコメントの印を付けた文字を作れる（コメントは comments の threadKey で書く）
+  commented: (text: string, threadKey: string) => Inline;
+};
+
+// コメント。threadKey がなければ「このメモへのコメント」、あれば本文の同じ threadKey の印の箇所へのコメント（2 つ目からは返信）
+type DemoComment = { body: string; threadKey?: string };
+
 // key：ページへのリンクで、ほかのメモを指すための名前（DB の ID は作るまで分からないため）
 type DemoMemo = {
   key: string;
   title: string;
-  // link(key) でリンク先のメモへのリンクを作れる
-  body: (link: (key: string) => Inline) => Block[];
+  body: (tools: BodyTools) => Block[];
+  // 書いた順に並べる
+  comments?: DemoComment[];
   children?: DemoMemo[];
 };
 
@@ -72,7 +96,7 @@ const sections: DemoSection[] = [
       {
         key: 'welcome',
         title: 'はじめに：このアプリでできること',
-        body: (link) => [
+        body: ({ link }) => [
           p('ようこそ。左のサイドバーでメモを選び、右でそのまま書けます。', b('保存ボタンはありません'), '（入力が止まると自動で保存します）。'),
           h(2, 'メモを作る・整理する'),
           li(['「＋ 新しいメモ」で、すぐに書き始められます']),
@@ -92,12 +116,21 @@ const sections: DemoSection[] = [
       {
         key: 'todo',
         title: '今日のやること',
-        body: () => [
+        body: ({ commented }) => [
           todo(true, ['メールを確認する']),
           todo(true, ['発表の資料を見直す']),
           todo(false, [color('デモの流れを通しで練習する', 'red')]),
-          todo(false, ['質問されそうなことをまとめる'], [todo(false, ['技術選定の理由']), todo(false, ['難しかったところ'])]),
-          todo(false, ['早めに寝る']),
+          todo(false, [commented('質問されそうなこと', 'questions'), 'をまとめる'], [
+            todo(false, ['技術選定の理由']),
+            todo(false, ['難しかったところ']),
+          ]),
+          todo(false, ['早めに', commented('寝る', 'sleep')]),
+        ],
+        comments: [
+          { body: 'デモは 2 回通しで練習しておくと安心。1 回目は時間を計る' },
+          { threadKey: 'questions', body: 'AI に書かせたコードを、自分で説明できるかも聞かれそう' },
+          { threadKey: 'questions', body: '→ 設計の意図を docs/decisions.md で見直しておく' },
+          { threadKey: 'sleep', body: '23 時までに寝る' },
         ],
       },
       {
@@ -145,7 +178,7 @@ const sections: DemoSection[] = [
       {
         key: 'projectA',
         title: 'プロジェクト A',
-        body: (link) => [
+        body: ({ link }) => [
           p('社内向けの在庫管理の画面を作り直すプロジェクト。'),
           h(2, 'リンク'),
           li([link('meetings')]),
@@ -163,19 +196,24 @@ const sections: DemoSection[] = [
           {
             key: 'meetings',
             title: '会議メモ',
-            body: (link) => [p('定例は毎週月曜 10:00。新しい回は上に足す。'), li([link('meeting1208')]), li([link('meeting1201')])],
+            body: ({ link }) => [p('定例は毎週月曜 10:00。新しい回は上に足す。'), li([link('meeting1208')]), li([link('meeting1201')])],
             children: [
               {
                 key: 'meeting1208',
                 title: '12/8 定例',
-                body: (link) => [
+                body: ({ link, commented }) => [
                   h(2, '決まったこと'),
-                  li(['一覧の画面は来週までにレビューに出す']),
+                  li(['一覧の画面は', commented('来週まで', 'deadline'), 'にレビューに出す']),
                   li(['検索は ', b('API ではなく画面で'), ' 行う（件数が少ないため）']),
                   h(2, '次までにやること'),
                   todo(false, ['一覧の画面の PR を出す（担当：中村）']),
                   todo(false, ['テストのデータを用意する（担当：佐藤）']),
                   p('前回：', link('meeting1201')),
+                ],
+                comments: [
+                  { body: '次の定例で、テストのデータの進み具合を確認する' },
+                  { threadKey: 'deadline', body: '来週のいつまで？' },
+                  { threadKey: 'deadline', body: '12/12（金）の夕方まで、で決まり' },
                 ],
               },
               {
@@ -238,7 +276,7 @@ const sections: DemoSection[] = [
       {
         key: 'typescript',
         title: 'TypeScript のメモ',
-        body: (link) => [
+        body: ({ link }) => [
           h(2, 'よく使う型'),
           li([code('Partial<T>'), '：すべての項目を省略できる型にする']),
           li([code('Pick<T, K>'), '：一部の項目だけを取り出す']),
@@ -289,7 +327,7 @@ const sections: DemoSection[] = [
       {
         key: 'trip',
         title: '旅行の計画',
-        body: (link) => [
+        body: ({ link }) => [
           p('3 月に 2 泊 3 日で京都へ。'),
           li([link('tripDay1')]),
           li([link('tripDay2')]),
@@ -317,7 +355,7 @@ const sections: DemoSection[] = [
       {
         key: 'recipes',
         title: 'レシピ',
-        body: (link) => [li([link('curry')])],
+        body: ({ link }) => [li([link('curry')])],
         children: [
           {
             key: 'curry',
@@ -349,7 +387,7 @@ const sections: DemoSection[] = [
 
 /**
  * ユーザーに見本のメモを入れる。セクションは一番下に、メモは決めた順に並べる
- * 先にメモをすべて作ってから本文を入れる（ページへのリンクに、作ったメモの ID が要るため）
+ * 先にメモをすべて作ってから本文とコメントを入れる（ページへのリンク・コメントに、作ったメモの ID が要るため）
  * @returns 作ったメモの数
  */
 export const createDemoMemos = async (prisma: PrismaClient, authorId: number): Promise<number> => {
@@ -381,7 +419,34 @@ export const createDemoMemos = async (prisma: PrismaClient, authorId: number): P
     return { type: 'pageLink', props: { memoId } };
   };
   for (const { id, memo } of created) {
-    await prisma.article.update({ where: { id }, data: { content: memo.body(link) } });
+    // 選択箇所へのコメントの thread_id は、メモごとに threadKey から作る（画面と同じく UUID）
+    const threadIds = new Map<string, string>();
+    const threadIdOf = (threadKey: string) => {
+      const threadId = threadIds.get(threadKey) ?? randomUUID();
+      threadIds.set(threadKey, threadId);
+      return threadId;
+    };
+    const commented = (text: string, threadKey: string): Inline => ({
+      type: 'text',
+      text,
+      styles: { commentThread: threadIdOf(threadKey) },
+    });
+    await prisma.article.update({ where: { id }, data: { content: memo.body({ link, commented }) } });
+
+    for (const comment of memo.comments ?? []) {
+      // 本文に印のない threadKey は書き間違い（本文から消えた箇所へのコメントになってしまう）
+      if (comment.threadKey && !threadIds.has(comment.threadKey)) {
+        throw new Error(`見本のメモ ${memo.key} の本文に、コメントの箇所 ${comment.threadKey} がありません`);
+      }
+      await prisma.comment.create({
+        data: {
+          articleId: id,
+          authorId,
+          threadId: comment.threadKey ? threadIdOf(comment.threadKey) : null,
+          body: comment.body,
+        },
+      });
+    }
   }
   return created.length;
 };
