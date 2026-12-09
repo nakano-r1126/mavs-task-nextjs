@@ -39,7 +39,7 @@ flowchart TB
 
 `UserService` のパスワードの変更も、同じ理由で対象にした（今のパスワードを確かめずに変えられると、ログインしたままの画面から、ほかの人がアカウントを乗っ取れてしまう）。
 
-## テストの一覧（計 314 件）
+## テストの一覧（計 352 件）
 
 | ファイル | 種類 | 件数 | 主な内容 |
 |---|---|---|---|
@@ -47,9 +47,11 @@ flowchart TB
 | `schemas/section.schema.test.ts` | 単体 | 20 | 名前の空・空白・255 文字、並べ替えの ID（重複・0・文字列） |
 | `schemas/user.schema.test.ts` | 単体 | 20 | ユーザー登録・名前の変更（メールアドレスは受け取らない）・パスワードの変更の入力 |
 | `schemas/auth.schema.test.ts` | 単体 | 6 | サインインの入力 |
+| `schemas/comment.schema.test.ts` | 単体 | 14 | コメントの空・空白・2000 文字、`threadId`（なければ null・UUID でなければエラー）、書き直しでは `threadId` を受け取らない、URL の ID |
 | `services/auth/AuthService.test.ts` | 単体 | 18 | トークンの発行・検証（改ざん・期限切れ・別のアルゴリズム）、bcrypt での照合 |
 | `services/articles/ArticleService.test.ts` | 単体（例外） | 43 | 他人のメモに触れない・自分の中へ動かせない・並び順の計算、本文（JSONB）の読み書き（形が崩れた本文は文字列にして返す） |
 | `services/sections/SectionService.test.ts` | 単体（例外） | 15 | 他人のセクションに触れない・並べ替えの 409 |
+| `services/comments/CommentService.test.ts` | 単体（例外） | 13 | 他人のメモのコメントを読み書きしない、自分のコメントでなければ書き直し・削除しない、書いた人はトークンのユーザー、ユーザー名と一緒に書いた順に返す |
 | `services/users/UserService.test.ts` | 単体（例外） | 3 | 今のパスワードが正しいときだけパスワードを変え、ハッシュで保存する |
 | `services/youtube/YoutubeService.test.ts` | 単体（例外） | 19 | 取りに行く先が決まった 2 か所だけ・転送をたどらない、ID の形が違えば取りに行かない、大きすぎる・形が違う・JPEG でない返事、覚えておく |
 | `services/images/ImageService.test.ts` | 単体（例外） | 19 | 他人の画像を見られない、中身の先頭のバイトで種類を決める（SVG・HTML は受け付けない）、空・5MB 超は 400、DB に入れられなければ置いたファイルを消す、使われていない古い画像と DB に行がないファイルだけを掃除する |
@@ -59,6 +61,7 @@ flowchart TB
 | `routes/users/users.router.test.ts` | API | 15 | ユーザー登録（201・Cookie・409）、`GET /users/me`、名前・パスワードの変更（トークンのユーザーだけ・メールアドレスは受け取らない・400） |
 | `routes/articles/articles.router.test.ts` | API | 30 | メモの API の認証・ステータス・本文の形（ブロックの中の項目を落とさずに返す・type のないブロックは 400）・`/order` と `/:id` の取り違え |
 | `routes/sections/sections.router.test.ts` | API | 14 | セクションの API の認証・ステータス・本文の形 |
+| `routes/comments/comments.router.test.ts` | API | 11 | コメントの API の認証・ステータス（201・404・400）・本文の形・ID を数値にして渡す |
 | `routes/images/images.router.test.ts` | API | 11 | 画像の API の認証、画像のバイト列のまま受け取る、画像でない Content-Type は 400、5MB 超は 413、返すときの種類とヘッダー（キャッシュ・同じサイトだけ・nosniff） |
 | `routes/youtube/youtube.router.test.ts` | API | 5 | 動画の API の認証・ID の形・本文の形・404 と 502 |
 
@@ -74,6 +77,7 @@ flowchart TB
 | `tests/search.spec.ts` | 3 | カタカナ・ひらがな・半角のカタカナを区別せずに探せて、当たったところは元の文字のまま色が付く、空白（全角でも）で区切るとすべての言葉を含むメモだけが出る、すべてのメモから探すとタイトルに当たったメモが先に出て、押すと開く・Esc で木に戻る、見出しのメニューからセクションの中だけを探せる、本文の JSON の形を表す言葉（`paragraph`・`red`）には当たらない |
 | `tests/images.spec.ts` | 3 | 「/」→「画像」で上げた画像が出て、開き直しても残る（本文には ID だけ）、画像でないファイル（中身が SVG）は上げられない、ほかのユーザーの画像は ID を知っていても 404 |
 | `tests/settings.spec.ts` | 1 | ユーザー名を変えるとサイドバーにも出る、メールアドレスは表示だけ |
+| `tests/comments.spec.ts` | 3 | このメモへのコメントを書くとユーザー名と一緒に出て、再読み込みしても残る・書き直し・削除、本文の文字を選んでコメントすると印が付いて本文（JSONB）に保存され、押すと吹き出しが開いて返信でき、最後のコメントを消すと印も消える、ほかのユーザーのメモのコメントは読み書きできない（404） |
 
 （パスは `e2e/` から）
 

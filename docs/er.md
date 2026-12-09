@@ -42,11 +42,22 @@ erDiagram
   Int author_id FK
   DateTime(6) created_at
 }
+"comments" {
+  Int id PK
+  Int article_id FK
+  Int author_id FK
+  String thread_id "nullable"
+  String(2000) body
+  DateTime(6) created_at
+  DateTime(6) updated_at
+}
 "sections" }o--|| "users" : author
 "articles" }o--|| "users" : author
 "articles" }o--o| "articles" : parent
 "articles" }o--o| "sections" : section
 "images" }o--|| "users" : author
+"comments" }o--|| "articles" : article
+"comments" }o--|| "users" : author
 ```
 
 ### `users`
@@ -112,3 +123,23 @@ Properties as follows:
 - `size`: 大きさ（バイト）。5MB まで
 - `author_id`: 上げたユーザー。→ `users.id`、ON DELETE CASCADE（ユーザーを消すと情報も消える。ファイルは、起動のたびの掃除で消える。`ImageService` の `cleanupUnused`）
 - `created_at`: 上げた日時
+
+### `comments`
+
+メモへのコメント（あとからの補足・フィードバック）。メモ全体へのコメントと、本文の選択した箇所へのコメント（吹き出し）の 2 種類
+
+選択箇所へのコメントは `thread_id` でまとめる（1 つの箇所への、最初のコメントと返信）。本文の側には、その箇所の文字の書式（`commentThread`）に `thread_id` だけを書く（画像と同じく、本文には ID だけ）
+
+今はメモの持ち主だけがコメントできる（個人利用）。書いた人（`author_id`）はメモの持ち主とは別の列で持ち、共有を足したときに DB を作り直さずに済むようにしている
+
+インデックス：`(article_id, created_at)`（メモのコメントを書いた順に取る）
+
+Properties as follows:
+
+- `id`: 主キー（連番）
+- `article_id`: コメントしたメモ。→ `articles.id`、ON DELETE CASCADE（メモを消すとコメントも消える）
+- `author_id`: 書いたユーザー。→ `users.id`、ON DELETE CASCADE
+- `thread_id`: 選択箇所へのコメントのまとまり（UUID。画面が作る）。空ならメモ全体へのコメント
+- `body`: コメントの本文（文字だけ。2000 文字まで）
+- `created_at`: 書いた日時
+- `updated_at`: 更新日時（書き直したとき）

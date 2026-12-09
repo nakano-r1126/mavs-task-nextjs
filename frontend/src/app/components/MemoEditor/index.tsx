@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
@@ -9,6 +9,9 @@ import { formatDateTime, titleOf } from "@/app/lib/format";
 import { ancestorsOf } from "@/app/lib/memoTree";
 import type { Article, ArticleInput } from "@/app/types/Article";
 import { useMemos } from "@/app/contexts/memos";
+import MemoComments from "@/app/components/Comments/MemoComments";
+import { useMemoComments } from "@/app/hooks/useMemoComments";
+import { threadIdsOf } from "@/app/lib/commentThreads";
 
 // 本文のブロックエディターは、ブラウザでしか動かないので、サーバーでは描かない
 const MemoContentEditor = dynamic(() => import("@/app/components/MemoContentEditor"), { ssr: false });
@@ -54,6 +57,10 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 	const [title, setTitle] = useState(memo.title);
 	const [content, setContent] = useState(memo.content);
 	const [updatedAt, setUpdatedAt] = useState(memo.updatedAt);
+	// このメモのコメント（本文の下の一覧と、本文の選択箇所の吹き出しで共有する）
+	const comments = useMemoComments(memo.id);
+	// 本文に印が残っている、選択箇所へのコメントの threadId
+	const threadIdsInContent = useMemo(() => threadIdsOf(content), [content]);
 	// 本文のエディターにフォーカスする関数（エディターが読み込まれると入る）
 	const focusContent = useRef<(() => void) | null>(null);
 
@@ -126,8 +133,10 @@ export default function MemoEditor({ memo }: { memo: Article }) {
 						content={memo.content}
 						onChange={(next) => change({ title, content: next })}
 						focusRef={focusContent}
+						comments={comments}
 					/>
 				</div>
+				<MemoComments comments={comments} threadIdsInContent={threadIdsInContent} />
 			</div>
 		</div>
 	);

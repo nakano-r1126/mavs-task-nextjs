@@ -46,6 +46,8 @@ test.describe("ログイン", () => {
 		const id = await createMemoByApi(page.request, "期限切れの確認");
 		await page.goto(`/memos/${id}`);
 		await expect(page.getByLabel("タイトル")).toHaveValue("期限切れの確認");
+		// コメントの読み込みも終わってから切る（読み込みの途中で切れると、「新しいメモ」を押す前にサインイン画面へ移ることがある）
+		await expect(page.getByRole("region", { name: "このメモへのコメント" })).toContainText("0 件");
 
 		// 有効期限が切れたかわりに、Cookie を消す（1 時間待たずに、API が 401 を返す状態にする）
 		await context.clearCookies();

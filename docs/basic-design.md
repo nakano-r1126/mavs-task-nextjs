@@ -43,6 +43,7 @@
 | F-11 | 画像 | 追加 | SCR-03 | `POST /images`、`GET /images/:id` |
 | F-12 | YouTube の動画のカード | 追加 | SCR-03 | `GET /youtube/videos/:videoId` |
 | F-13 | API のドキュメント | 追加 | — | `GET /api-docs`（Swagger UI）、`GET /openapi.json` |
+| F-14 | コメント（このメモへのコメント・選択箇所へのコメント） | 追加 | SCR-03 | `/articles/:id/comments` の API |
 
 区分：必須・任意は課題の要件、追加は課題の「その他、アプリに必要だと思う機能」として足したもの。機能の説明は [README](../README.md#機能)。
 
@@ -88,6 +89,10 @@
 | DELETE | `/articles/:id` | 自分のメモを削除する（中のメモも） | ○ |
 | PUT | `/articles/order` | 同じ親の中で並べ替える | ○ |
 | PUT | `/articles/:id/move` | 別のメモの中・セクションへ移動する | ○ |
+| GET | `/articles/:id/comments` | 自分のメモのコメントの一覧 | ○ |
+| POST | `/articles/:id/comments` | 自分のメモにコメントする（`threadId` を渡すと選択箇所へのコメント） | ○ |
+| PUT | `/articles/:id/comments/:commentId` | 自分のコメントを書き直す | ○ |
+| DELETE | `/articles/:id/comments/:commentId` | 自分のコメントを削除する | ○ |
 | GET | `/sections` | 自分のセクションの一覧 | ○ |
 | POST | `/sections` | セクションを作る | ○ |
 | PUT | `/sections/:id` | セクションの名前を変える | ○ |
@@ -105,8 +110,9 @@
 | `articles` | メモ（親のメモ・セクションを持てる） |
 | `sections` | サイドバーのセクション |
 | `images` | 本文に貼った画像の情報（中身のバイト列は DB に入れない） |
+| `comments` | メモへのコメント（`thread_id` が空ならこのメモへのコメント、UUID なら選択箇所へのコメント） |
 
-- `users` 以外のテーブル（`articles`・`sections`・`images`）は `author_id` で持ち主を持ち、サービスは必ず持ち主で絞り込む。メモの親・セクションの外部キーは `author_id` との組にして、他人のデータを指す行を DB も作らせない
+- `users` 以外のテーブル（`articles`・`sections`・`images`・`comments`）は `author_id` で持ち主（コメントは書いた人）を持ち、サービスは必ず持ち主で絞り込む。メモの親・セクションの外部キーは `author_id` との組にして、他人のデータを指す行を DB も作らせない
 - ER 図とテーブル・列の説明は [er.md](er.md)（`schema.prisma` から作る）
 
 ## 7. 非機能
