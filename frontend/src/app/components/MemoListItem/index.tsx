@@ -1,5 +1,4 @@
 "use client";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -16,12 +15,12 @@ import {
 import { titleOf } from "@/app/lib/format";
 import type { Article } from "@/app/types/Article";
 
-// 1 階層ごとに、右へずらす幅（px）
-const indentPerDepth = 12;
+// 1 階層ごとに、右へずらす幅（px）。ドラッグで左右にずらして深さを変えるときも、この幅で 1 段
+export const indentPerDepth = 12;
 
 type Props = {
 	memo: Article;
-	// 階層の深さ（一番上が 0）
+	// 階層の深さ（一番上が 0）。ドラッグ中のメモは、落とす先の深さ
 	depth: number;
 	// 開いているメモか
 	active: boolean;
@@ -36,16 +35,14 @@ type Props = {
 	onMove: (memo: Article) => void;
 	// 「…」のメニューの「削除」
 	onDelete: (memo: Article) => void;
-	// 中のメモの一覧（開いているときだけ）
-	children?: ReactNode;
 };
 
 /**
- * サイドバーのメモの 1 行。行をつかんでドラッグすると、同じ階層の中で並べ替えられる（dnd-kit）
+ * サイドバーのメモの 1 行。行をつかんでドラッグすると、ほかの場所（別の階層・別のセクション）へ動かせる（dnd-kit。SidebarTree）
  * キーボードでも、メモ（リンク）にフォーカスして Space で持ち上げ、↑↓ で動かし、Space で置ける（Enter はこれまでどおりメモを開く）
  * 持ち上げる役はリンクにする。行（li）にもフォーカスできると、1 行にフォーカスできる場所が 2 つになり、
  * リンクのほうにフォーカスがあるときに Space を押しても持ち上がらない（dnd-kit は持ち上げる役の要素のキーだけを見る）
- * 中のメモ（子）の一覧は、この li の中に入れる。ドラッグすると、中のメモごと動く
+ * 中のメモ（子）の行は、この行の中ではなく、すぐ下に 1 段ずらして並ぶ（サイドバー全体を 1 列にして、階層をまたいでドラッグできるようにするため）
  */
 export default function MemoListItem({
 	memo,
@@ -57,7 +54,6 @@ export default function MemoListItem({
 	onCreateChild,
 	onMove,
 	onDelete,
-	children,
 }: Props) {
 	const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
 		id: memo.id,
@@ -68,8 +64,8 @@ export default function MemoListItem({
 	return (
 		<li
 			ref={setNodeRef}
-			// ドラッグ中は、指の位置に合わせて行を動かす
-			style={{ transform: CSS.Translate.toString(transform), transition }}
+			// ドラッグ中は、指の位置に合わせて行を上下に動かす（左右には動かさず、落とす先の深さの字下げで見せる）
+			style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
 			className={cn("rounded-md", isDragging && "relative z-10 bg-sidebar shadow-md")}
 		>
 			{/* group は行だけに付ける（li に付けると、中のメモにマウスを乗せたときに、親の行のボタンまで出てしまう） */}
@@ -154,7 +150,6 @@ export default function MemoListItem({
 					</Button>
 				</div>
 			</div>
-			{children}
 		</li>
 	);
 }
