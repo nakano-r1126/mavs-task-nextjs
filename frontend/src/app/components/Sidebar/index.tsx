@@ -12,13 +12,12 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import DeleteMemoDialog from "@/app/components/DeleteMemoDialog";
-import MemoTree from "@/app/components/MemoTree";
 import DeleteSectionDialog from "@/app/components/DeleteSectionDialog";
 import MoveMemoDialog, { type MoveDestination } from "@/app/components/MoveMemoDialog";
 import SearchBox from "@/app/components/SearchBox";
 import SearchResults from "@/app/components/SearchResults";
-import SectionHeading from "@/app/components/SectionHeading";
 import SectionNameDialog from "@/app/components/SectionNameDialog";
+import SidebarTree from "@/app/components/SidebarTree";
 import { errorMessage, useMemos } from "@/app/contexts/memos";
 import { useApi } from "@/app/hooks/useApi";
 import { useCreateMemo } from "@/app/hooks/useCreateMemo";
@@ -36,7 +35,7 @@ import type { Section } from "@/app/types/Section";
 type Naming = { mode: "create" } | { mode: "rename"; section: Section };
 
 /**
- * 左のサイドバー：ロゴと新しいメモ、検索、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで並べ替えられる）
+ * 左のサイドバー：ロゴと新しいメモ、検索、メモの一覧（木の形。開閉・中にメモを作る・移動・削除。ドラッグで、階層・セクションをまたいで動かせる）
  * 一覧は、決まった置き場所の「メモ」と、ユーザーが作ったセクション（名前の変更・並べ替え・削除ができる）の見出しで分ける
  * 一番下に、ユーザーのメニュー（設定・ログアウト）
  */
@@ -287,50 +286,33 @@ export default function Sidebar() {
 
 				{memos && sections && !searching && (
 					// キーボードの ↑↓ は、セクションをまたいで、上から順にメモを移る（handleKeyDown がこの中のリンクを順に見るため）
-					<div ref={listRef} onKeyDown={handleKeyDown} className="space-y-2">
-						{[{ id: null, name: "メモ" }, ...sections].map((place, index) => {
-							const sectionIndex = index - 1;
-							const isEmpty = !memos.some((memo) => memo.parentId === null && memo.sectionId === place.id);
-							return (
-								<section key={place.id ?? "memo"} aria-label={place.name}>
-									<SectionHeading
-										name={place.name}
-										onCreateMemo={() => create(null, place.id)}
-										onSearch={() => searchInSection(place.id)}
-										menu={
-											place.id === null
-												? undefined
-												: {
-														onRename: () => openNaming({ mode: "rename", section: sections[sectionIndex] }),
-														onMoveUp: sectionIndex > 0 ? () => swapSection(sectionIndex, -1) : undefined,
-														onMoveDown:
-															sectionIndex < sections.length - 1
-																? () => swapSection(sectionIndex, 1)
-																: undefined,
-														onDelete: () => setDeletingSection(sections[sectionIndex]),
-													}
-										}
-									/>
-									{isEmpty && <p className="px-2 py-1 text-xs text-muted-foreground">メモがありません</p>}
-									<MemoTree
-										parentId={null}
-										sectionId={place.id}
-										depth={0}
-										shared={{
-											memos,
-											currentId,
-											expanded,
-											onToggle: (memo) => toggle(memo.id),
-											onCreateChild: createChild,
-											onMove: setMoving,
-											onDelete: setDeleting,
-											reorderMemos,
-											setKeyboardDragging,
-										}}
-									/>
-								</section>
-							);
-						})}
+					<div ref={listRef} onKeyDown={handleKeyDown}>
+						<SidebarTree
+							memos={memos}
+							sections={sections}
+							currentId={currentId}
+							expanded={expanded}
+							expand={expand}
+							onToggle={(memo) => toggle(memo.id)}
+							onCreateChild={createChild}
+							onMove={setMoving}
+							onDelete={setDeleting}
+							headingActions={(section, index) => ({
+								onCreateMemo: () => create(null, section?.id ?? null),
+								onSearch: () => searchInSection(section?.id ?? null),
+								// 「メモ」（決まった置き場所）には、名前の変更・並べ替え・削除のメニューを出さない
+								menu: section && {
+									onRename: () => openNaming({ mode: "rename", section }),
+									onMoveUp: index > 0 ? () => swapSection(index, -1) : undefined,
+									onMoveDown: index < sections.length - 1 ? () => swapSection(index, 1) : undefined,
+									onDelete: () => setDeletingSection(section),
+								},
+							})}
+							reorderMemos={reorderMemos}
+							moveMemo={moveMemo}
+							reorderSections={reorderSections}
+							setKeyboardDragging={setKeyboardDragging}
+						/>
 					</div>
 				)}
 
