@@ -26,6 +26,7 @@ import { titleOf } from "@/app/lib/format";
 import { isImageFile, uploadImage } from "@/app/lib/image";
 import { ancestorsOf, flattenTree } from "@/app/lib/memoTree";
 import { youtubeVideoIdOf } from "@/app/lib/youtube";
+import type { ArticleContent } from "@/app/types/Article";
 import PageLinkMenu, { type PageLinkItem } from "./PageLinkMenu";
 import { pageLinkSpec } from "./pageLink";
 import { imageBlockSpec } from "./imageBlock";
@@ -63,44 +64,33 @@ const isBlock = (value: unknown): value is MemoBlock =>
 
 const isBlockList = (value: unknown): value is MemoBlock[] => Array.isArray(value) && value.every(isBlock);
 
-// JSON として読めて、ブロックの形なら、そのブロックを返す（読めなければ undefined）
-const parseBlocks = (content: string) => {
-	try {
-		const value: unknown = JSON.parse(content);
-		return isBlockList(value) ? value : undefined;
-	} catch {
-		return undefined;
-	}
-};
-
 // マークダウンをブロックに変える専用のエディター（画面には出さない）
-// 本文を JSON で保存する前に作ったメモ（マークダウン）や、API から直接書いた本文を開くために使う
+// 本文をブロックで保存する前に作ったメモ（マークダウンの文字列）や、API から文字列で書いた本文を開くために使う
 const markdownParser = BlockNoteEditor.create({ schema });
 
 /**
  * 保存されていた本文を、エディターのブロックにする
- * - ブロックの JSON（今の保存の形）なら、そのまま使う
- * - それ以外は、マークダウン（前の保存の形）として読む。普通の文章も、そのまま段落になる
+ * - ブロックの配列（今の保存の形）なら、そのまま使う。ブロックの形でないもの（知らない種類など）は、エディターが作れないので空にする
+ * - 文字列は、マークダウン（前の保存の形）として読む。普通の文章も、そのまま段落になる
  * 空のメモは、エディターの初期値（空の段落 1 つ）のままにする
  */
-const toBlocks = (content: string) => {
-	if (content.trim() === "") return undefined;
-	const blocks = parseBlocks(content) ?? markdownParser.tryParseMarkdownToBlocks(content);
-	return blocks.length > 0 ? blocks : undefined;
+const toBlocks = (content: ArticleContent) => {
+	const blocks = typeof content === "string" ? markdownParser.tryParseMarkdownToBlocks(content) : content;
+	return isBlockList(blocks) && blocks.length > 0 ? blocks : undefined;
 };
 
 type Props = {
-	// 開いたときの本文（ブロックの JSON。前に保存したメモはマークダウン）
-	content: string;
-	// 本文が変わるたびに、ブロックの JSON にして渡す
-	onChange: (content: string) => void;
+	// 開いたときの本文（ブロックの配列。前に保存したメモはマークダウンの文字列）
+	content: ArticleContent;
+	// 本文が変わるたびに、ブロックの配列を渡す
+	onChange: (content: ArticleContent) => void;
 	// タイトルで Enter を押したときに本文へ移れるよう、フォーカスする関数を親に渡す
 	focusRef: RefObject<(() => void) | null>;
 };
 
 /**
  * 本文のブロックエディター（BlockNote）
- * 本文は、エディターのブロックをそのまま JSON にして保存する（ブロックの入れ子・色・トグルなども、開き直したときに元どおりになる）
+ * 本文は、エディターのブロックの配列をそのまま保存する（DB の列は JSONB。ブロックの入れ子・色・トグルなども、開き直したときに元どおりになる）
  * ブラウザでしか動かないので、親からは next/dynamic の ssr: false で読み込む
  */
 export default function MemoContentEditor({ content, onChange, focusRef }: Props) {
@@ -167,7 +157,7 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 
 	const { memos, sections } = useMemos();
 	// 最後に親へ渡した本文。開いた時点の本文を基準にし、それと変わったときだけ保存する
-	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときに JSON になる）
+	// （前の形（マークダウン）のメモも、開いただけでは保存しない。書き換えたときにブロックの配列になる）
 	const lastContent = useRef<string | null>(null);
 
 	useEffect(() => {
@@ -247,10 +237,11 @@ export default function MemoContentEditor({ content, onChange, focusRef }: Props
 				slashMenu={false}
 				theme="light"
 				onChange={() => {
+					// 変わったかどうかは、JSON の文字列にして比べる（カーソルを動かしただけでも呼ばれるため）
 					const next = JSON.stringify(editor.document);
 					if (next === lastContent.current) return;
 					lastContent.current = next;
-					onChange(next);
+					onChange(editor.document);
 				}}
 			>
 				<SuggestionMenuController
