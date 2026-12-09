@@ -20,13 +20,18 @@ export const useMemoComments = (memoId: number): MemoComments => {
 	const api = useApi();
 	const [comments, setComments] = useState<Comment[] | undefined>(undefined);
 
+	// 失敗したことを知らせる。401 は知らせない（ログインが切れたので、サインイン画面へ移る。ほかの API と同じ扱い）
+	const notifyFailure = (response: Response, message: string) => {
+		if (response.status !== 401) toast.error(message);
+	};
+
 	useEffect(() => {
 		let cancelled = false;
 		void (async () => {
 			const response = await api(`/articles/${memoId}/comments`);
 			if (cancelled) return;
 			if (!response.ok) {
-				toast.error("コメントを読み込めませんでした");
+				notifyFailure(response, "コメントを読み込めませんでした");
 				return;
 			}
 			const data: ListCommentsResponse = await response.json();
@@ -44,7 +49,7 @@ export const useMemoComments = (memoId: number): MemoComments => {
 				body: JSON.stringify({ body, threadId }),
 			});
 			if (!response.ok) {
-				toast.error("コメントを書き込めませんでした");
+				notifyFailure(response, "コメントを書き込めませんでした");
 				return undefined;
 			}
 			const created: Comment = await response.json();
@@ -61,7 +66,7 @@ export const useMemoComments = (memoId: number): MemoComments => {
 				body: JSON.stringify({ body }),
 			});
 			if (!response.ok) {
-				toast.error("コメントを書き直せませんでした");
+				notifyFailure(response, "コメントを書き直せませんでした");
 				return false;
 			}
 			const saved: Comment = await response.json();
@@ -75,7 +80,7 @@ export const useMemoComments = (memoId: number): MemoComments => {
 		async (commentId: number) => {
 			const response = await api(`/articles/${memoId}/comments/${commentId}`, { method: "DELETE" });
 			if (!response.ok) {
-				toast.error("コメントを削除できませんでした");
+				notifyFailure(response, "コメントを削除できませんでした");
 				return false;
 			}
 			setComments((current) => current?.filter((comment) => comment.id !== commentId));
