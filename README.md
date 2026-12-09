@@ -155,13 +155,14 @@ CLAUDE.md        AI に渡すプロジェクトの説明と決まりごと・作
 | [API 仕様](docs/api/openapi.json) | OpenAPI（JSON）。起動中なら http://localhost:3001/api-docs で見られる。HTML 版は [docs/api/index.html](docs/api/index.html)（ブラウザで開くだけで読める。`cd backend && npm run docs:api` で作り直す） |
 | [テスト設計書](docs/test-design.md) | 機能ごとのテストの観点と、どのテストで確かめるか。テストケースの一覧は [test-cases.md](docs/test-cases.md)（テストのコードから作る） |
 | [テスト方針](docs/testing.md) | テストの種類ごとの役割、例外にしたテスト、一覧 |
-| [技術選定の理由](docs/decisions.md) | なぜこの技術・作りにしたか、比べた案 |
+| [技術選定の要点（簡易版）](docs/decisions-summary.md) | 技術選定の理由のうち、今の作りの判断だけを短くまとめたもの。まずはこちら |
+| [技術選定の理由](docs/decisions.md) | なぜこの技術・作りにしたか、比べた案（詳しい版） |
 | [現行からのブラッシュアップ案](docs/improvements.md) | 今の作りから、続けるなら手を入れたいところ（優先度付き） |
 | [発表の準備](docs/presentation.md) | デモの順番・話すこと・聞かれそうなこと |
 
 ### 納品物（PDF）
 
-上のドキュメントのうち、次の 9 本を PDF にしたものを [deliverables/](deliverables/) に置いている（元の Markdown はそのまま。テスト方針と発表の準備は除く）。README・基本設計書・画面仕様書・構成図・ER 図とテーブル定義・API 仕様・テスト設計書・技術選定の理由・現行からのブラッシュアップ案の 9 本。テスト設計書には、テストのコードから作ったテストケースの一覧（`docs/test-cases.md`。PDF を作るときに作り直す）も付ける。ドキュメントを直したら作り直す。
+上のドキュメントのうち、次の 9 本を PDF にしたものを [deliverables/](deliverables/) に置いている（元の Markdown はそのまま。テスト方針と発表の準備は除く）。README・基本設計書・画面仕様書・構成図・ER 図とテーブル定義・API 仕様・テスト設計書・技術選定の理由・現行からのブラッシュアップ案の 9 本。技術選定の理由には、冒頭に簡易版（`docs/decisions-summary.md`）を付ける。テスト設計書には、テストのコードから作ったテストケースの一覧（`docs/test-cases.md`。PDF を作るときに作り直す）も付ける。ドキュメントを直したら作り直す。
 
 ```bash
 cd e2e && npm run pdf

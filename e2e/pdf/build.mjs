@@ -10,6 +10,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { Marked } from "marked";
 
+// Windows では npx が npx.cmd なので、シェルを通して呼ぶ（引数は決まった値だけ）
+const isWindows = process.platform === "win32";
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const out = join(root, "deliverables");
 const work = join(dirname(fileURLToPath(import.meta.url)), ".work");
@@ -33,7 +36,7 @@ const documents = [
 	{ name: "04_構成図", title: "構成図", files: ["docs/architecture.md"] },
 	{ name: "05_ER図・テーブル定義", title: "ER 図・テーブル定義", files: ["docs/er.md"] },
 	{ name: "07_テスト設計書", title: "テスト設計書", files: ["docs/test-design.md", "docs/test-cases.md"] },
-	{ name: "08_技術選定の理由", title: "技術選定の理由", files: ["docs/decisions.md"] },
+	{ name: "08_技術選定の理由", title: "技術選定の理由", files: ["docs/decisions-summary.md", "docs/decisions.md"] },
 	{ name: "09_現行からのブラッシュアップ案", title: "現行からのブラッシュアップ案", files: ["docs/improvements.md"] },
 ];
 const apiDoc = { name: "06_API仕様", title: "API 仕様", file: "docs/api/openapi.json" };
@@ -44,12 +47,12 @@ const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").repla
 const kindOf = (file) => (file.startsWith("routes/") || file === "app.test.ts" ? "API" : "単体");
 const testCasesMarkdown = async () => {
 	const resultFile = join(work, "vitest.json");
-	execFileSync("npx", ["vitest", "run", "--reporter=json", `--outputFile=${resultFile}`], { cwd: join(root, "backend"), stdio: "ignore" });
+	execFileSync("npx", ["vitest", "run", "--reporter=json", `--outputFile=${resultFile}`], { cwd: join(root, "backend"), stdio: "ignore", shell: isWindows });
 	const vitest = JSON.parse(await readFile(resultFile, "utf8"));
 	const backend = vitest.testResults
 		.map((result) => ({ file: result.name.split("/backend/src/")[1], cases: result.assertionResults.map((test) => [...test.ancestorTitles, test.title].join(" › ")) }))
 		.sort((a, b) => kindOf(a.file).localeCompare(kindOf(b.file)) || a.file.localeCompare(b.file));
-	const list = JSON.parse(execFileSync("npx", ["playwright", "test", "--list", "--reporter=json"], { cwd: join(root, "e2e"), encoding: "utf8" }));
+	const list = JSON.parse(execFileSync("npx", ["playwright", "test", "--list", "--reporter=json"], { cwd: join(root, "e2e"), encoding: "utf8", shell: isWindows }));
 	const e2e = [];
 	const walk = (suite, titles, file) => {
 		for (const child of suite.suites ?? []) walk(child, [...titles, child.title], file);
