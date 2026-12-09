@@ -51,7 +51,7 @@
   | localStorage に保存 | いちばん手軽だが、ページで動く JavaScript から読めるので、XSS が 1 つあれば盗まれる |
   | Next.js のサーバーが Cookie を持つ（BFF） | すべての API に中継が要り、層が 1 段増える |
   | リフレッシュトークン | 仕組みが複雑で、テーブルも増える。改善案に回した |
-  | 外部の認証サービス（Firebase Authentication など） | 時間があれば使いたかった。パスワードを自分の DB に持たずに済み、多要素認証・パスワードの再設定・トークンの取り消しもそろう。1 日の課題では、ベースの Express のログインを直す形にし、改善案に回した |
+  | 外部の認証サービス（Firebase Authentication など） | パスワードを自分の DB に持たずに済み、多要素認証・パスワードの再設定・トークンの取り消しもそろう。時間があれば使いたかったが、今回はベースの Express のログインを直す形にし、改善案に回した |
 
 - **気をつけたこと**：CSRF は `SameSite=Lax` で防ぎ、CORS は画面のオリジンだけを許す（Cookie 付きでは `*` が使えない）
 
@@ -81,7 +81,7 @@
 
 ## 6. 外部との通信と、上げたファイル：信じないものを決める
 
-- **YouTube のカード**：貼られた URL そのものへは取りに行かない。URL から動画の ID（11 文字）だけを取り出し、サーバーが決まった 2 か所（`www.youtube.com/oembed`・`i.ytimg.com`）の URL を組み立てる。転送はたどらず、5 秒で打ち切り、大きさにも上限を付けた。どの URL でもカードにする作りは SSRF の守りが多く、1 日の課題では「安全」と言い切れないので選ばなかった（[YoutubeService.ts](../backend/src/services/youtube/YoutubeService.ts)）
+- **YouTube のカード**：貼られた URL そのものへは取りに行かない。URL から動画の ID（11 文字）だけを取り出し、サーバーが決まった 2 か所（`www.youtube.com/oembed`・`i.ytimg.com`）の URL を組み立てる。転送はたどらず、5 秒で打ち切り、大きさにも上限を付けた。どの URL でもカードにする作りは SSRF の守りが多く、限られた時間では「安全」と言い切れないので選ばなかった（[YoutubeService.ts](../backend/src/services/youtube/YoutubeService.ts)）
 - **画像**：送られてきた Content-Type やファイル名は信じず、中身の先頭のバイトで種類を確かめる（SVG はスクリプトを書けるので受け付けない）。ファイル名は UUID にし、本文には ID だけを書く（URL を書くと、外部の画像に差し替えられる）
 
 → 詳しく：[YouTube の動画のカード](decisions.md#youtube-の動画のカード)・[本文に画像を貼る](decisions.md#本文に画像を貼る)
